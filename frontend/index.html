@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StrumCraft · 原声吉他弹唱编配工作台</title>
+  <link rel="stylesheet" href="/static/styles.css?v=atelier27" />
+  <link rel="stylesheet" href="/static/css/knowledge.css?v=atelier27" />
+  <link rel="stylesheet" href="/static/css/studio_shell_ai.css?v=atelier27" />
+</head>
+<body>
+  <!-- Top Navbar -->
+  <header class="topbar no-print">
+    <div class="brand">
+      <div class="brand-home-trigger" id="brandHomeBtn" role="button" tabindex="0" title="返回首页">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="24" height="24" fill="none">
+            <circle cx="18" cy="18" r="14.5" stroke="#f5d5a8" stroke-width="1.2" opacity="0.55"/>
+            <circle cx="18" cy="18" r="11" stroke="#e8a95c" stroke-width="1.6"/>
+            <circle cx="18" cy="18" r="7.5" fill="#17110d" stroke="#f5d5a8" stroke-width="0.9" opacity="0.95"/>
+            <line x1="13" y1="3" x2="13" y2="33" stroke="#f5e6cf" stroke-width="0.8" opacity="0.85"/>
+            <line x1="15.5" y1="3" x2="15.5" y2="33" stroke="#f5e6cf" stroke-width="0.75" opacity="0.85"/>
+            <line x1="18" y1="3" x2="18" y2="33" stroke="#f5e6cf" stroke-width="0.7" opacity="0.9"/>
+            <line x1="20.5" y1="3" x2="20.5" y2="33" stroke="#f5e6cf" stroke-width="0.65" opacity="0.85"/>
+            <line x1="23" y1="3" x2="23" y2="33" stroke="#f5e6cf" stroke-width="0.6" opacity="0.8"/>
+          </svg>
+        </div>
+        <div>
+          <h1>StrumCraft <span class="brand-tag">ATELIER</span></h1>
+          <span class="brand-sub">吉他扒谱与弹唱工作台</span>
+        </div>
+      </div>
+
+      <button id="btnToggleSidebar" class="studio-icon-btn studio-only-action active" type="button" title="展开 / 收起左侧边栏 (快捷键 B)" aria-label="切换边栏">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+      </button>
+
+      <nav class="mode-switcher" aria-label="主界面切换">
+        <button type="button" id="navStudioBtn" class="mode-sw-btn active">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <span>工作台</span>
+        </button>
+        <button type="button" id="navAcademyBtn" class="mode-sw-btn">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span>学院</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Centered Studio Transport Capsule (Visible only inside Studio) -->
+    <div class="topbar-transport studio-only-action" id="topbarTransport">
+      <div id="countInOverlay" class="count-in-overlay hidden" aria-live="polite">
+        <span class="ci-label">预备拍</span>
+        <span id="countInNum" class="ci-num">1</span>
+      </div>
+
+      <div class="listen-mode-group" id="listenModePills" title="切换试听模式 (快捷键 G)">
+        <button class="mode-pill active" data-mode="guitar_only">纯吉他</button>
+        <button class="mode-pill" data-mode="mix">合奏</button>
+        <button class="mode-pill" data-mode="original_only">原曲</button>
+      </div>
+
+      <div class="tp-divider"></div>
+
+      <button id="btnStop" class="tp-btn-sm" title="停止回到开头">
+        <svg class="ui-ico-xs" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+      </button>
+      <button id="btnPlay" class="tp-play-btn" title="播放 / 暂停 (Space)">▶</button>
+
+      <div class="time-display">
+        <span id="currTime">00:00</span><span class="time-sep">/</span><span id="totalTime">00:00</span>
+      </div>
+
+      <div class="tp-divider"></div>
+
+      <button id="btnToggleCountIn" class="tp-chip" type="button" title="播放前倒数 1 小节预备拍 (快捷键 C)">预备拍</button>
+      <button id="btnToggleAutoScroll" class="tp-chip active" type="button" title="播放时自动平滑跟随当前小节 (快捷键 A)">跟随</button>
+      <button id="btnToggleLoop" class="tp-chip" type="button" title="开启 / 关闭 A-B 区间循环 (快捷键 L)">
+        <svg class="ui-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        <span>循环</span>
+      </button>
+
+      <div class="speed-presets" id="speedPresetGroup" title="变速慢练">
+        <button type="button" class="speed-chip" data-rate="0.5">0.5×</button>
+        <button type="button" class="speed-chip" data-rate="0.75">0.75×</button>
+        <button type="button" class="speed-chip active" data-rate="1">1×</button>
+        <button type="button" class="speed-chip" data-rate="1.25">1.25×</button>
+      </div>
+
+      <button id="btnToggleMixer" class="tp-chip" type="button" title="打开混音台：音色、分轨、音量与循环区间 (快捷键 M)">
+        <svg class="ui-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>
+        <span>混音</span>
+      </button>
+
+      <!-- Floating Mixer & A-B Loop Popover (Anchored Below Transport Capsule) -->
+      <div id="mixerPopover" class="mixer-popover hidden" role="dialog" aria-label="混音台与循环区间设置">
+        <div class="mpop-head">
+          <span>混音台与区间设置</span>
+          <button type="button" id="btnCloseMixer" class="mpop-close" aria-label="关闭混音台">✕</button>
+        </div>
+        <div class="mpop-grid-2">
+          <label class="mpop-field">
+            <span>吉他音色</span>
+            <select id="guitarToneSelect" class="stem-select">
+              <option value="acoustic_steel">钢弦木吉他</option>
+              <option value="clean_electric">清音电吉他</option>
+              <option value="nylon_finger">尼龙指弹</option>
+            </select>
+          </label>
+          <label class="mpop-field">
+            <span>原曲声部</span>
+            <select id="stemTrackSelect" class="stem-select">
+              <option value="original">原曲完整</option>
+            </select>
+          </label>
+        </div>
+        <div class="mpop-sliders">
+          <label class="mpop-slider-row">
+            <span>原曲音量</span>
+            <input id="volOriginal" type="range" min="0" max="1" step="0.05" value="0.0" />
+            <span id="valVolOriginal" class="mpop-val">0%</span>
+          </label>
+          <label class="mpop-slider-row">
+            <span>吉他音量</span>
+            <input id="volGuitar" type="range" min="0" max="1" step="0.05" value="0.95" />
+            <span id="valVolGuitar" class="mpop-val">95%</span>
+          </label>
+          <label class="mpop-slider-row">
+            <span>节拍器</span>
+            <input id="volClick" type="range" min="0" max="1" step="0.05" value="0.0" />
+            <span id="valVolClick" class="mpop-val">0%</span>
+          </label>
+        </div>
+        <div class="mpop-loop-row">
+          <span class="mpop-field-lbl">A–B 区间小节</span>
+          <div class="loop-controls" title="设置循环起止小节">
+            <select id="loopStartSelect" class="stem-select loop-sel" title="循环起始小节 A"></select>
+            <span class="loop-dash">–</span>
+            <select id="loopEndSelect" class="stem-select loop-sel" title="循环结束小节 B"></select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btnOpenCapture" class="btn btn-primary non-studio-action">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+        <span>实时内录</span>
+      </button>
+      <button id="btnOpenUpload" class="btn btn-secondary non-studio-action">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>上传音频</span>
+      </button>
+      <button id="btnDemo" class="btn btn-ghost non-studio-action">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+        <span>示例曲谱</span>
+      </button>
+      <div class="dropdown non-studio-action" id="historyDropdown">
+        <button id="btnHistoryMenu" class="btn btn-ghost">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+          <span>曲库</span>
+          <span class="caret">▾</span>
+        </button>
+        <div class="dropdown-menu" id="historyMenu" style="min-width:280px;"></div>
+      </div>
+
+      <button id="btnQuickPrint" class="btn btn-secondary studio-only-action" disabled title="一键排版打印或另存为高清 PDF 吉他谱">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        <span>PDF</span>
+      </button>
+      <div class="dropdown studio-only-action" id="exportDropdown">
+        <button id="btnExportMenu" class="btn btn-ghost" disabled>
+          <span>导出</span>
+          <span class="caret">▾</span>
+        </button>
+        <div class="dropdown-menu" id="exportMenu">
+          <button data-export="print">打印 / 另存为高清 PDF 弹唱谱</button>
+          <button data-export="midi">导出标准 MIDI (.mid)</button>
+          <button data-export="musicxml">导出 MusicXML (.musicxml)</button>
+        </div>
+      </div>
+      <button id="btnOpenAiAccount" class="btn-ai-account-pill" type="button" title="登录 Google Gemini 或配置自定义大模型 API">
+        <span class="acct-status-dot" id="headerAiAcctDot"></span>
+        <span id="headerAiAcctLabel">模型登录</span>
+      </button>
+      <button id="btnToggleAiDrawer" class="btn-ai-pill studio-only-action" type="button" title="打开 / 收起 AI 改谱与乐理助手 (快捷键 I)">
+        <svg class="ui-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+        <span>AI 助手</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="container">
+    <!-- Minimal Kinetic Welcome Landing State -->
+    <section id="emptyState" class="empty-state no-print">
+      <div class="hero-stage">
+        <!-- Living 6-String Acoustic Background -->
+        <div class="hero-strings-bg" aria-hidden="true">
+          <svg class="hero-strings-svg" viewBox="0 0 1200 260" preserveAspectRatio="none">
+            <g class="hs-lines">
+              <path class="hs-str s1" d="M0 36 Q300 36 600 36 T1200 36" />
+              <path class="hs-str s2" d="M0 74 Q300 74 600 74 T1200 74" />
+              <path class="hs-str s3" d="M0 112 Q300 112 600 112 T1200 112" />
+              <path class="hs-str s4" d="M0 150 Q300 150 600 150 T1200 150" />
+              <path class="hs-str s5" d="M0 188 Q300 188 600 188 T1200 188" />
+              <path class="hs-str s6" d="M0 226 Q300 226 600 226 T1200 226" />
+            </g>
+            <g class="hs-sparks">
+              <circle class="hs-dot d1" cx="180" cy="74" r="4" />
+              <circle class="hs-dot d2" cx="420" cy="150" r="3.5" />
+              <circle class="hs-dot d3" cx="760" cy="112" r="4.5" />
+              <circle class="hs-dot d4" cx="980" cy="188" r="3.5" />
+              <circle class="hs-dot d5" cx="610" cy="36" r="3" />
+            </g>
+          </svg>
+        </div>
+
+        <!-- Minimal Status Eyebrow -->
+        <div class="hero-eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span id="sysStatusLine">本地曲谱工作台已就绪</span>
+        </div>
+
+        <!-- Clean Emotional Headline -->
+        <h2 class="hero-title">听歌识谱，<span class="hero-title-accent">抬手就能弹</span></h2>
+        <p class="hero-lead">拖入一首歌或实时录歌，瞬间生成可跟弹的吉他六线谱、和弦与拍弦律动</p>
+
+        <!-- Kinetic Visual Hook: Live Audio Wave -> Animated TAB Ribbon -->
+        <div class="kinetic-ribbon" aria-hidden="true">
+          <div class="kr-wave">
+            <span class="kr-bar" style="--d:0s; --h:38%"></span>
+            <span class="kr-bar" style="--d:0.12s; --h:82%"></span>
+            <span class="kr-bar" style="--d:0.24s; --h:54%"></span>
+            <span class="kr-bar" style="--d:0.08s; --h:96%"></span>
+            <span class="kr-bar" style="--d:0.32s; --h:62%"></span>
+            <span class="kr-bar" style="--d:0.18s; --h:88%"></span>
+            <span class="kr-bar" style="--d:0.4s; --h:44%"></span>
+            <span class="kr-bar" style="--d:0.28s; --h:76%"></span>
+            <span class="kr-bar" style="--d:0.14s; --h:50%"></span>
+            <span class="kr-bar" style="--d:0.36s; --h:90%"></span>
+          </div>
+          <div class="kr-flow">
+            <span class="kr-flow-dot"></span>
+            <span class="kr-flow-arrow">→</span>
+          </div>
+          <div class="kr-tab">
+            <div class="kr-tab-lines">
+              <span></span><span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <div class="kr-playhead"></div>
+            <div class="kr-notes">
+              <span class="kr-note n1" style="left:10%; top:72%;">1</span>
+              <span class="kr-note n2 is-slap" style="left:28%; top:42%;">✕</span>
+              <span class="kr-note n3" style="left:46%; top:24%;">5</span>
+              <span class="kr-note n4 is-tech" style="left:64%; top:12%;">H6</span>
+              <span class="kr-note n5" style="left:82%; top:56%;">↓</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Focused Songscription-Style Action Card -->
+        <div class="hero-action-shell">
+          <div id="heroDropzone" class="hero-dropzone" role="button" tabindex="0">
+            <input id="heroQuickFile" type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.aac,.aiff,audio/*" class="hidden" />
+            <div class="dz-pulse-ring">
+              <div class="dropzone-icon">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 18V5l12-2v13"></path>
+                  <circle cx="6" cy="18" r="3"></circle>
+                  <circle cx="18" cy="16" r="3"></circle>
+                </svg>
+              </div>
+            </div>
+            <div class="dropzone-text">
+              <div class="dropzone-title">拖放歌曲音频到这里，或点击立即扒谱</div>
+              <div class="dropzone-sub">支持 MP3 · WAV · M4A · FLAC · 本地离线极速运行</div>
+            </div>
+            <span class="dz-cta-chip">选择文件</span>
+          </div>
+
+          <div class="hero-sub-actions">
+            <button id="btnHeroCapture" class="hero-pill-btn primary">
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              <span>实时内录 / 播歌抓谱</span>
+            </button>
+            <button id="btnHeroUpload" class="hero-pill-btn">
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>
+              <span>高级上传（带歌词）</span>
+            </button>
+            <button id="btnHeroKnowledge" class="hero-pill-btn academy">
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+              <span>乐理与吉他学院</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Instant Try Showcase Strip (Populated Live from Analyzed Library) -->
+        <div class="hero-showcase-wrap">
+          <div class="hero-showcase-head">
+            <span class="hs-label">即点即听 · 精选曲谱</span>
+            <button id="btnHeroDemo" class="hs-demo-link" type="button">试听示例《星海晚风》→</button>
+          </div>
+          <div id="heroShowcaseGrid" class="hero-showcase-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Loading Overlay -->
+    <section id="loadingState" class="loading-state hidden no-print">
+      <div class="loading-card">
+        <div class="spinner"></div>
+        <h3 id="loadingTitle">正在分析音频并编排吉他谱...</h3>
+        <p id="loadingSub">分离人声与伴奏 → 识别节拍与和弦 → 还原吉他指法与排版</p>
+      </div>
+    </section>
+
+    <!-- Active Studio Workspace (Full-Viewport 100vh Edge-to-Edge 3-Pane App Shell) -->
+    <section id="studioWorkspace" class="studio hidden">
+      <div id="studioShell" class="studio-shell">
+        <!-- Pane 1: Left Collapsible Inspector, Recents & Section Navigator Drawer -->
+        <aside id="studioSidebar" class="studio-sidebar no-print" aria-label="曲库、编配控制与段落导航">
+          <div class="sb-top-actions">
+            <button type="button" id="btnSbCapture" class="sb-new-btn primary">
+              <svg class="ui-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+              <span>实时内录</span>
+            </button>
+            <button type="button" id="btnSbUpload" class="sb-new-btn">
+              <svg class="ui-ico-xs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>新建扒谱</span>
+            </button>
+          </div>
+
+          <!-- Recents Library inside Sidebar -->
+          <div class="sb-block">
+            <div class="sb-section-head">
+              <span>最近曲谱</span>
+              <span class="sb-diag-inline" id="sbRecentsCount"></span>
+            </div>
+            <div id="sbRecentsList" class="sb-recents-list"></div>
+          </div>
+
+          <!-- Arrangement Controls -->
+          <div class="sb-block">
+            <div class="sb-section-head">
+              <span>曲谱设置</span>
+              <div id="diagnosticsStrip" class="sb-diag-inline"></div>
+            </div>
+
+            <div class="sb-group">
+              <label>变调夹 (Capo)</label>
+              <div id="capoPills" class="pill-group sb-capo-grid"></div>
+              <div id="capoRecommendation" class="sb-capo-rec"></div>
+            </div>
+
+            <div class="sb-group">
+              <label>编配风格</label>
+              <div id="stylePills" class="pill-group sb-grid-2">
+                <button class="pill" data-style="transcribe" title="逐音还原原曲吉他指弹、分解、扫弦与拍弦细节">原轨还原</button>
+                <button class="pill active" data-style="faithful">忠实原曲</button>
+                <button class="pill" data-style="simple_strum">极简扫弦</button>
+                <button class="pill" data-style="pop_arrange">智能编配</button>
+              </div>
+            </div>
+
+            <div class="sb-group">
+              <label>演奏难度</label>
+              <div id="difficultyPills" class="pill-group sb-grid-3">
+                <button class="pill" data-diff="beginner">新手</button>
+                <button class="pill active" data-diff="standard">标准</button>
+                <button class="pill" data-diff="advanced">进阶</button>
+              </div>
+            </div>
+
+            <div class="sb-group">
+              <label>谱面视图与记谱</label>
+              <div id="viewModePills" class="pill-group sb-grid-3">
+                <button class="pill active" data-view="tab">六线谱</button>
+                <button class="pill" data-view="chords">词谱</button>
+                <button class="pill active" id="btnToggleNotation" title="切换传统 × 弹唱记谱 / 品格数字记谱 (快捷键 P)">× 传统</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Vertical Section Quick-Jump & One-Click Section Loop -->
+          <nav id="sectionQuickBar" class="sb-block section-quick-bar hidden" aria-label="段落快捷跳转与循环"></nav>
+        </aside>
+
+        <!-- Draggable Resizer: Left Sidebar <-> Center Stage -->
+        <div id="resizerLeft" class="split-resizer split-resizer-v no-print" role="separator" aria-orientation="vertical" title="拖动调整左侧栏宽度 · 双击还原默认">
+          <span class="resizer-grip-v"></span>
+        </div>
+
+        <!-- Pane 2: Center Edge-to-Edge Split Stage (Scrollable Sheet on Top + Docked Rosewood Fretboard Below) -->
+        <div class="studio-main">
+          <div id="sheetViewport" class="sheet-viewport">
+            <article id="sheetPaper" class="sheet-paper">
+              <!-- Sheet Header -->
+              <div class="sheet-header">
+                <div class="sheet-title-block">
+                  <h2 id="sheetTitle">歌曲标题</h2>
+                  <div id="sheetArtist" class="sheet-artist">演唱 / 编配</div>
+                </div>
+                <div id="sheetMetaGrid" class="sheet-meta-grid"></div>
+              </div>
+
+              <!-- Song Genre & Music-Theory Editorial Specification Strip -->
+              <section id="musicProfileCard" class="music-profile-card hidden"></section>
+
+              <!-- Chord Diagrams Strip -->
+              <section class="chord-strip-section">
+                <div class="section-heading">
+                  本曲和弦指法一览
+                  <span class="hint-text no-print">· 点击和弦试听，点 <span class="badge-inline">⇄</span> 切换把位 · 快捷键 <kbd>Space</kbd> 播放 <kbd>L</kbd> 循环 <kbd>F</kbd> 指板 <kbd>I</kbd> AI 助手</span>
+                </div>
+                <div id="chordDiagrams" class="chord-diagrams-grid"></div>
+              </section>
+
+              <!-- Measures Container -->
+              <section id="sheetMeasures" class="sheet-measures"></section>
+
+              <!-- Subtle Printed Footer (visible on PDF/print) -->
+              <footer class="sheet-print-footer">
+                <span>StrumCraft Atelier · 原声吉他弹唱谱</span>
+                <span>传统六线谱 × 首调简谱</span>
+              </footer>
+            </article>
+          </div>
+
+          <!-- Draggable Resizer: Sheet Viewport <-> Bottom Rosewood Guitar Stage -->
+          <div id="resizerBottom" class="split-resizer split-resizer-h no-print" role="separator" aria-orientation="horizontal" title="上下拖动调整吉他指板高度 · 双击还原默认">
+            <span class="resizer-grip-h"></span>
+          </div>
+
+          <!-- Edge-to-Edge Bottom-Docked Kinetic Rosewood Guitar Stage (Never Covers Sheet!) -->
+          <div id="performanceDock" class="performance-dock no-print">
+            <div class="stage-scrubber-bar">
+              <div class="progress-wrap">
+                <input id="seekBar" type="range" min="0" max="100" step="0.05" value="0" />
+                <div id="sectionMarkers" class="section-markers"></div>
+              </div>
+              <button id="btnToggleFretboard" class="stage-fold-btn active" type="button" title="展开 / 收起 6 弦实时动态指板 (快捷键 F)">
+                <span>吉他指板</span>
+                <svg class="ui-ico-xs fb-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+            </div>
+            <section id="fretboardDock" class="fretboard-dock"></section>
+          </div>
+        </div>
+
+        <!-- Draggable Resizer: Center Stage <-> Right AI Drawer -->
+        <div id="resizerRight" class="split-resizer split-resizer-v hidden no-print" role="separator" aria-orientation="vertical" title="拖动调整 AI 助手栏宽度 · 双击还原默认">
+          <span class="resizer-grip-v"></span>
+        </div>
+
+        <!-- Pane 3: Right Collapsible AI Score Assistant Drawer (Songscription Annie-Inspired) -->
+        <aside id="aiDrawer" class="ai-drawer hidden no-print" aria-label="AI 改谱与乐理助手">
+          <div class="ai-drawer-head">
+            <div class="ai-head-title">
+              <span class="ai-spark-dot"></span>
+              <span>AI 改谱助手</span>
+              <span id="aiModeBadge" class="ai-mode-badge is-llm">本地 Qwen2.5</span>
+            </div>
+            <div class="ai-head-actions">
+              <button type="button" id="btnAiUndo" class="ai-undo-head-btn hidden" title="撤回上一步 AI 改谱">↩ 撤回</button>
+              <button type="button" id="btnToggleLlmConfig" class="ai-icon-btn" title="切换模型（默认免费本地 Qwen2.5，也支持 DeepSeek / OpenAI / Ollama）">
+                <svg class="ui-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+              </button>
+              <button type="button" id="btnCloseAiDrawer" class="ai-icon-btn" title="收起助手 (Esc)">✕</button>
+            </div>
+          </div>
+
+          <!-- Active Score Vision Context Strip + One-Click Full-Song AI Review -->
+          <div id="aiFocusBar" class="ai-focus-bar">
+            <span class="ai-focus-dot"></span>
+            <span id="aiFocusText">已同步全曲六线谱 · 点选小节可精准精修</span>
+            <button type="button" id="btnRunAiReview" class="ai-review-pill" title="用已连接的大模型全曲复核编曲、把位与连弹高音">全曲审修</button>
+          </div>
+
+          <!-- Optional External LLM Configuration (BYOK / Local Ollama) -->
+          <div id="llmConfigPanel" class="ai-llm-panel hidden">
+            <div class="ai-llm-presets">
+              <button type="button" class="ai-preset-btn" data-preset="builtin">本地 Qwen2.5</button>
+              <button type="button" class="ai-preset-btn" data-preset="deepseek">DeepSeek</button>
+              <button type="button" class="ai-preset-btn" data-preset="openai">OpenAI</button>
+              <button type="button" class="ai-preset-btn" data-preset="ollama">Ollama</button>
+            </div>
+            <label class="ai-llm-field">
+              <span>API Base URL</span>
+              <input id="llmBaseUrl" type="text" placeholder="留空使用内置引擎，如 https://api.deepseek.com/v1" />
+            </label>
+            <div class="ai-llm-row2">
+              <label class="ai-llm-field">
+                <span>Model</span>
+                <input id="llmModel" type="text" placeholder="deepseek-chat" />
+              </label>
+              <label class="ai-llm-field">
+                <span>API Key</span>
+                <input id="llmApiKey" type="password" placeholder="sk-...（仅存本地）" />
+              </label>
+            </div>
+            <div class="ai-llm-foot">
+              <button type="button" id="btnSaveLlmConfig" class="sb-new-btn primary">保存配置</button>
+            </div>
+          </div>
+
+          <!-- Chat History -->
+          <div id="aiChatLog" class="ai-chat-log">
+            <div class="ai-welcome">
+              <h4>一起打磨这首吉他谱</h4>
+              <p>直接告诉我你想改哪里，或让我检查整首曲谱的指法难点、和弦走向与练琴方案。</p>
+            </div>
+          </div>
+
+          <!-- Suggested One-Click Prompt Chips -->
+          <div class="ai-prompt-chips" id="aiPromptChips">
+            <button type="button" class="ai-prompt-chip" data-prompt="帮我诊断当前小节和全曲最难弹的地方，给具体改法">诊断难点与具体改法</button>
+            <button type="button" class="ai-prompt-chip" data-prompt="把当前小节过密的16分碎音简化成清爽好弹的8分织体，保留拍弦">简化当前小节碎音</button>
+            <button type="button" class="ai-prompt-chip" data-prompt="在当前小节的第2拍和第4拍补上拍弦（拍✕）">第2、4拍补上拍弦</button>
+            <button type="button" class="ai-prompt-chip" data-prompt="把全曲超过5品的高把位音符整体降到5品以内">高把位降到5品内</button>
+            <button type="button" class="ai-prompt-chip" data-prompt="0.75倍速开启预备拍并循环练习主歌">0.75× 慢练循环主歌</button>
+            <button type="button" class="ai-prompt-chip" data-prompt="用更丰富的七和弦润色全曲和声">用七和弦润色和声</button>
+          </div>
+
+          <!-- Chat Input Box -->
+          <form id="aiChatForm" class="ai-chat-form">
+            <input id="aiChatInput" type="text" placeholder="如：第25小节太挤帮我简化，或把5-8小节指法同步到13-16小节..." autocomplete="off" />
+            <button type="submit" id="btnAiSend" class="ai-send-btn" aria-label="发送">
+              <svg class="ui-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Full-Page Interactive Guitar Theory & Chord Academy -->
+    <section id="knowledgeAcademyView" class="ka-view hidden no-print"></section>
+  </main>
+
+  <!-- Upload Modal -->
+  <div id="uploadModal" class="modal hidden no-print">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>上传歌曲音频 · 自动编配吉他弹唱谱</h3>
+        <button id="btnCloseUpload" class="icon-close">✕</button>
+      </div>
+      <form id="uploadForm" class="modal-body">
+        <div class="form-field">
+          <label>选择音频文件（支持 MP3 / WAV / M4A / FLAC）*</label>
+          <input id="inputAudioFile" type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.aac,.aiff,audio/*" required />
+        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label>歌曲名称（可选，默认取文件名）</label>
+            <input id="inputTitle" type="text" placeholder="例如：晴天 / 稻香" />
+          </div>
+          <div class="form-field">
+            <label>歌手 / 艺术家</label>
+            <input id="inputArtist" type="text" placeholder="例如：周杰伦" />
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="form-field">
+            <label>拍号</label>
+            <select id="inputBeats">
+              <option value="4" selected>4/4 拍（常见流行）</option>
+              <option value="3">3/4 拍（华尔兹/三拍）</option>
+              <option value="6">6/8 拍（复合三连音/抒情摇摆）</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>目标难度</label>
+            <select id="inputDifficulty">
+              <option value="beginner">新手零横按</option>
+              <option value="standard" selected>标准弹唱</option>
+              <option value="advanced">进阶原味</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label>识别精度</label>
+            <select id="inputEngine">
+              <option value="true" selected>高清精扒（推荐，还原指法与分轨）</option>
+              <option value="false">极速模式（约 2 秒，仅基础和弦）</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field">
+          <div class="label-with-action">
+            <label>歌词（支持 LRC 时间戳，可在线搜索匹配）</label>
+          </div>
+          <div class="lrc-search-bar">
+            <input id="uploadLrcQuery" type="text" placeholder="输入歌名/歌手搜索 LRC，例如：晴天 周杰伦" />
+            <button type="button" id="btnUploadLrcSearch" class="btn btn-secondary">🔍 搜 LRC 歌词</button>
+          </div>
+          <div id="uploadLrcResults" class="lrc-results hidden"></div>
+          <textarea id="inputLyrics" rows="4" placeholder="[00:12.50]故事的小黄花&#10;[00:15.80]从出生那年就飘着..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btnCancelUpload" class="btn btn-ghost">取消</button>
+          <button type="submit" class="btn btn-primary">🚀 开始分析并生成弹唱谱</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Live Audio Capture Modal -->
+  <div id="captureModal" class="modal hidden no-print">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h3>🎙️ 实时捕获正在播放的歌曲（QQ音乐 / 网易云 / 网页 / 麦克风）</h3>
+        <button id="btnCloseCapture" class="icon-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="capture-tabs" id="captureTabs">
+          <button type="button" class="cap-tab active" data-source="desktop">💻 桌面音乐内录</button>
+          <button type="button" class="cap-tab" data-source="tab">🌐 浏览器标签页</button>
+          <button type="button" class="cap-tab" data-source="mic">🎤 麦克风录制</button>
+        </div>
+
+        <div id="panelDesktop" class="capture-source-panel">
+          <div class="form-field">
+            <div class="label-with-action">
+              <label>选择录音来源</label>
+              <button type="button" id="btnRefreshApps" class="btn-link">↻ 刷新应用列表</button>
+            </div>
+            <select id="desktopAppSelect">
+              <option value="all">🔊 全部系统音频</option>
+            </select>
+          </div>
+          <p class="capture-tip">
+            💡 操作流程：在 <strong>QQ音乐 / 网易云音乐</strong> 准备好歌曲 → 点击「开始录制」→ 播放歌曲（可录整首或 30~60 秒主副歌）→ 点「停止录制并自动生成弹唱谱」。
+          </p>
+        </div>
+
+        <div id="panelTab" class="capture-source-panel hidden">
+          <p class="capture-tip">
+            🌐 操作流程：先在新标签页打开 <strong>网易云网页版 / QQ音乐网页版 / B站</strong> → 点「开始录制」→ 选择该标签页并勾选<strong>「同时共享标签页音频」</strong>→ 播完停止即可编配。
+          </p>
+        </div>
+
+        <div id="panelMic" class="capture-source-panel hidden">
+          <p class="capture-tip">
+            🎤 操作流程：适合手机外放、音箱播歌，或自己哼唱/弹唱一段录音直接转和弦与六线谱。
+          </p>
+        </div>
+
+        <!-- Live Recorder Console -->
+        <div class="recorder-box">
+          <div class="recorder-status-row">
+            <div class="rec-indicator">
+              <span id="recDot" class="rec-dot"></span>
+              <span id="recStatusText">就绪 · 等待开始录制</span>
+            </div>
+            <div id="recTimer" class="rec-timer">00:00.0</div>
+          </div>
+          <div class="vu-track">
+            <div id="recVuFill" class="vu-fill"></div>
+          </div>
+          <div id="recErrorBox" class="rec-error hidden"></div>
+          <div class="recorder-actions">
+            <button type="button" id="btnStartCapture" class="btn btn-primary">🔴 开始录制</button>
+            <button type="button" id="btnStopCapture" class="btn btn-danger hidden">⏹️ 停止录制并自动生成弹唱谱</button>
+            <button type="button" id="btnAbortCapture" class="btn btn-ghost hidden">放弃本次录制</button>
+          </div>
+        </div>
+
+        <!-- Song Meta + LRCLIB Lyrics Search -->
+        <div class="form-row-3">
+          <div class="form-field">
+            <label>歌曲名称</label>
+            <input id="capTitle" type="text" placeholder="如：晴天" />
+          </div>
+          <div class="form-field">
+            <label>歌手</label>
+            <input id="capArtist" type="text" placeholder="如：周杰伦" />
+          </div>
+          <div class="form-field">
+            <label>目标难度 / 拍号</label>
+            <div style="display:flex;gap:6px;">
+              <select id="capDifficulty" style="flex:1;min-width:74px;padding:9px 6px;">
+                <option value="beginner">新手</option>
+                <option value="standard" selected>标准</option>
+                <option value="advanced">进阶</option>
+              </select>
+              <select id="capBeats" style="width:68px;padding:9px 6px;">
+                <option value="4" selected>4/4</option>
+                <option value="3">3/4</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label>在线匹配歌词（可选）</label>
+          <div class="lrc-search-bar">
+            <input id="capLrcQuery" type="text" placeholder="输入歌名和歌手搜歌词，如：稻香 周杰伦" />
+            <button type="button" id="btnCapLrcSearch" class="btn btn-secondary">🔍 搜 LRC 歌词</button>
+          </div>
+          <div id="capLrcResults" class="lrc-results hidden"></div>
+          <textarea id="capLyrics" rows="3" placeholder="搜索选中后自动填入带时间戳的 LRC 歌词，也可留空直接出纯伴奏六线谱..."></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Measure Inspector / Editor Modal -->
+  <div id="measureModal" class="modal hidden no-print">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h3 id="editMeasureTitle">精修第 1 小节</h3>
+        <button id="btnCloseMeasure" class="icon-close">✕</button>
+      </div>
+      <form id="measureForm" class="modal-body">
+        <input type="hidden" id="editMeasureIdx" />
+        <div class="form-row-2">
+          <div class="form-field">
+            <label>前半小节和弦（第 1 拍）</label>
+            <input id="editChord1" type="text" placeholder="如 G, Em7, D/F#" required />
+          </div>
+          <div class="form-field">
+            <label>后半小节和弦（第 3 拍，可选）</label>
+            <input id="editChord2" type="text" placeholder="留空表示整小节同一和弦" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label>伴奏节奏型</label>
+            <select id="editPattern"></select>
+          </div>
+          <div class="form-field">
+            <label>曲式段落</label>
+            <select id="editSection">
+              <option value="intro">前奏 (Intro)</option>
+              <option value="verse">主歌 (Verse)</option>
+              <option value="pre_chorus">预副歌 (Pre-Chorus)</option>
+              <option value="chorus">副歌 (Chorus)</option>
+              <option value="interlude">间奏 (Interlude)</option>
+              <option value="bridge">桥段 (Bridge)</option>
+              <option value="outro">尾奏 (Outro)</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-field">
+          <label>本小节歌词</label>
+          <input id="editLyrics" type="text" placeholder="输入这一小节对应的歌词" />
+        </div>
+        <div class="form-field">
+          <label>节奏型应用范围</label>
+          <select id="editApplyScope">
+            <option value="measure" selected>仅修改当前小节</option>
+            <option value="section">将此节奏型应用到当前整段（如整段主歌/副歌）</option>
+            <option value="all">将此节奏型应用到全曲（极简统一）</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btnCancelMeasure" class="btn btn-ghost">取消</button>
+          <button type="submit" class="btn btn-primary">💾 保存并更新六线谱</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- AI Model Account / Google Gemini & Custom API Modal -->
+  <div id="aiAccountModal" class="modal hidden no-print" role="dialog" aria-modal="true" aria-labelledby="aiAcctModalTitle">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog ai-acct-dialog">
+      <div class="modal-header">
+        <div class="ai-acct-head-wrap">
+          <h3 id="aiAcctModalTitle">连接你的 AI 编曲大模型</h3>
+          <p class="ai-acct-sub">连接后将同时驱动「编曲后自动审修」与「AI 改谱助手」，凭据仅保存在本机</p>
+        </div>
+        <button id="btnCloseAiAccount" class="icon-close" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body ai-acct-body">
+        <!-- Connected Banner -->
+        <div id="aiAcctActiveBanner" class="ai-acct-banner">
+          <span class="acct-status-dot connected" id="modalAiAcctDot"></span>
+          <div class="ai-acct-banner-txt">
+            <strong id="modalAiAcctName">本地离线模型</strong>
+            <span id="modalAiAcctMeta">默认离线运行，无需 API Key</span>
+          </div>
+          <button type="button" id="btnLogoutAiAccount" class="btn btn-ghost btn-xs hidden">退出登录</button>
+        </div>
+
+        <!-- Provider Tabs -->
+        <div class="ai-acct-tabs" id="aiAcctTabs" role="tablist">
+          <button type="button" class="ai-acct-tab active" data-provider="google" role="tab">
+            <svg class="google-g-ico" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+            </svg>
+            <span>Google Gemini</span>
+          </button>
+          <button type="button" class="ai-acct-tab" data-provider="openai_compat" role="tab">DeepSeek / OpenAI / API</button>
+          <button type="button" class="ai-acct-tab" data-provider="local" role="tab">本地离线模型</button>
+        </div>
+
+        <!-- Pane 1: Google Gemini -->
+        <div id="aiPaneGoogle" class="ai-acct-pane">
+          <div class="ai-oauth-box">
+            <button type="button" id="btnGoogleOAuth" class="btn-google-signin">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+              </svg>
+              <span>使用 Google 账号授权登录</span>
+            </button>
+            <div class="ai-oauth-hint" id="googleOAuthHint">使用 Google AI Studio 账号 Key 同样享有免费额度，10 秒即可直连</div>
+          </div>
+
+          <div class="ai-acct-divider"><span>或使用 Google AI Studio API Key</span></div>
+
+          <div class="form-field">
+            <div class="label-with-action">
+              <label for="acctGoogleKey">Google Gemini API Key</label>
+              <a class="ai-ext-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">免费获取 Key ↗</a>
+            </div>
+            <input id="acctGoogleKey" type="password" placeholder="AIzaSy...（仅加密/受限保存在本机）" autocomplete="off" />
+          </div>
+
+          <div class="form-field">
+            <label>选择 Gemini 模型</label>
+            <div class="ai-model-cards" id="googleModelCards">
+              <button type="button" class="ai-model-card" data-model="gemini-2.5-pro">
+                <strong>Gemini 2.5 Pro</strong>
+                <span>深度乐理与全曲编曲审修（最强）</span>
+              </button>
+              <button type="button" class="ai-model-card active" data-model="gemini-2.5-flash">
+                <strong>Gemini 2.5 Flash</strong>
+                <span>高速均衡 · 含 Google 免费额度</span>
+              </button>
+              <button type="button" class="ai-model-card" data-model="gemini-2.0-flash">
+                <strong>Gemini 2.0 Flash</strong>
+                <span>轻量极速对话与改谱</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="acctGoogleEmail">Google 账号备注（可选，用于界面显示）</label>
+            <input id="acctGoogleEmail" type="text" placeholder="例如：yourname@gmail.com" />
+          </div>
+        </div>
+
+        <!-- Pane 2: OpenAI / DeepSeek / Custom API -->
+        <div id="aiPaneCompat" class="ai-acct-pane hidden">
+          <div class="ai-compat-presets">
+            <button type="button" class="ai-compat-preset" data-url="https://api.deepseek.com/v1" data-model="deepseek-chat" data-label="DeepSeek">DeepSeek</button>
+            <button type="button" class="ai-compat-preset" data-url="https://api.openai.com/v1" data-model="gpt-4o" data-label="OpenAI">OpenAI GPT-4o</button>
+            <button type="button" class="ai-compat-preset" data-url="https://openrouter.ai/api/v1" data-model="google/gemini-2.5-pro" data-label="OpenRouter">OpenRouter</button>
+            <button type="button" class="ai-compat-preset" data-url="http://127.0.0.1:11434/v1" data-model="qwen2.5:7b" data-label="Ollama">本地 Ollama</button>
+          </div>
+          <div class="form-field">
+            <label for="acctCompatUrl">API Base URL（OpenAI 兼容接口）</label>
+            <input id="acctCompatUrl" type="text" placeholder="https://api.deepseek.com/v1" />
+          </div>
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="acctCompatModel">模型名称 (Model)</label>
+              <input id="acctCompatModel" type="text" placeholder="deepseek-chat" />
+            </div>
+            <div class="form-field">
+              <label for="acctCompatKey">API Key</label>
+              <input id="acctCompatKey" type="password" placeholder="sk-..." autocomplete="off" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Pane 3: Local Offline MLX -->
+        <div id="aiPaneLocal" class="ai-acct-pane hidden">
+          <div class="ai-local-card">
+            <div class="ai-local-badge">完全离线 · 免费</div>
+            <h4 id="localModelTitle">本地 Qwen2.5-3B</h4>
+            <p id="localModelDesc">无需登录或 API Key，完全运行在本机芯片上，适合基础指令改谱与离线环境使用。如需更深度的全曲乐理编曲审修，推荐切换至 Google Gemini。</p>
+          </div>
+        </div>
+
+        <!-- Live Test Feedback -->
+        <div id="aiAcctTestStatus" class="ai-acct-test-status hidden"></div>
+
+        <div class="modal-footer ai-acct-footer">
+          <button type="button" id="btnTestAiAccount" class="btn btn-secondary">测试连通</button>
+          <button type="button" id="btnSaveAiAccount" class="btn btn-primary">保存并启用</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/js/app.js?v=atelier27"></script>
+</body>
+</html>

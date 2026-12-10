@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "guitar-arranger"
+version = "0.2.0"
+description = "StrumCraft — AI-assisted acoustic guitar transcription, arrangement, and sing-along tab workbench"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "soundfile>=0.12",
+    "librosa>=0.10",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic>=2.7",
+    "python-multipart>=0.0.9",
+    "certifi>=2024.0",
+]
+
+[project.optional-dependencies]
+# Cross-platform PyTorch neural MIR stack (Beat This!, MuScriptor, Transformers, MERT/Fretting)
+ai-torch = [
+    "torch>=2.4",
+    "torchaudio>=2.4",
+    "transformers>=4.45",
+    "huggingface-hub>=0.25",
+    "beat_this",
+    "muscriptor",
+]
+# Apple Silicon native MLX acceleration (BS-RoFormer/Demucs stem separation + local Qwen2.5 LLM)
+ai-mlx = [
+    "mlx-audio-separator>=0.1",
+    "mlx-lm>=0.20",
+]
+# Full Apple Silicon local workbench bundle
+all = [
+    "guitar-arranger[ai-torch,ai-mlx]",
+]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

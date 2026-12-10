@@ -1,0 +1,24 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local user data, analyzed audio stems & credentials
+data/media/
+data/captures/
+data/demo/
+data/ai_account.json
+
+# OS & editor artifacts
+.DS_Store
+.vscode/
+.idea/
+*.log
