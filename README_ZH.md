@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo.svg" width="76" height="76" alt="StrumCraft Logo" />
+
 # StrumCraft · AI 原声吉他扒谱与弹唱编配工作台
 
 **开源、本地优先（Apple Silicon 原生）的 AI 吉他「扒谱 × 弹唱编配 × 对话精修」一体化工作台**

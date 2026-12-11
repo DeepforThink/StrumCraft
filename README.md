@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo.svg" width="76" height="76" alt="StrumCraft Logo" />
+
 # StrumCraft
 
 **Open-Source, Local-First AI Guitar Transcription, Arrangement & Interactive TAB Studio**
