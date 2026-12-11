@@ -14,7 +14,17 @@
 
 ---
 
-> **演示位（发布前建议补充）**：可在此处嵌入一段 30–45 秒录屏 GIF/视频（`docs/demo.gif`），展示：原曲对比物理建模木吉他同步播放 + 动态发光指板 + 深色工作室/暖白纸本一键切换 + 右侧 AI 一句话改谱 + 一键导出 PDF。
+## 实机演示
+
+### 演示一：六线谱实时跟弹、发光玫瑰木指板与深浅双主题一键切换
+![StrumCraft 工作台实弹与主题切换演示](docs/demo_studio_playback.gif)
+
+*高清视频：[查看 / 下载 `demo_studio_playback.mp4`（1280×860 H.264）](docs/demo_studio_playback.mp4)*
+
+### 演示二：纯扫弦曲种边界、BYOM 大模型 AI 改谱助手与吉他乐理学院
+![StrumCraft AI 改谱助手与乐理学院演示](docs/demo_ai_and_academy.gif)
+
+*高清视频：[查看 / 下载 `demo_ai_and_academy.mp4`（1280×860 H.264）](docs/demo_ai_and_academy.mp4)*
 
 ---
 

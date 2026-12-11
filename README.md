@@ -16,7 +16,17 @@
 
 ---
 
-> **Demo Showcase Slot**: Drop a 30–45s screen recording (`docs/demo.gif` or video link) here showing original audio vs. live Karplus-Strong playback + glowing interactive fretboard + Dark Studio / Warm Ivory Paper theme toggle + one-prompt AI score refinement.
+## Live Demos
+
+### 1. Interactive Studio Playback, Live Rosewood Fretboard & Theme Switch
+![StrumCraft Studio Playback & Theme Demo](docs/demo_studio_playback.gif)
+
+*HD Video: [Watch / Download `demo_studio_playback.mp4` (1280×860 H.264)](docs/demo_studio_playback.mp4)*
+
+### 2. Style Boundaries (16th-Note Strumming), BYOM AI Copilot & Guitar Theory Academy
+![StrumCraft AI Copilot & Guitar Theory Academy Demo](docs/demo_ai_and_academy.gif)
+
+*HD Video: [Watch / Download `demo_ai_and_academy.mp4` (1280×860 H.264)](docs/demo_ai_and_academy.mp4)*
 
 ---
 
