@@ -1725,6 +1725,38 @@ async function loadHistoryMenu() {
 wireEvents();
 initSystemStatus();
 
+// Optional Studio Theme Toggle (Dark Rosewood Studio <-> Warm Ivory Paper)
+(function initThemeToggle() {
+  const btn = $("btnToggleTheme");
+  if (!btn) return;
+  const applyTheme = (mode) => {
+    const isLight = mode === "light";
+    if (isLight) {
+      document.documentElement.setAttribute("data-theme", "light");
+    } else {
+      document.documentElement.setAttribute("data-theme", "dark");
+    }
+    btn.title = isLight
+      ? "当前：暖白纸本模式 · 点击切回深色工作室"
+      : "当前：深色工作室模式 · 点击切换暖白纸本";
+    btn.setAttribute("aria-pressed", String(isLight));
+  };
+  let initial = "dark";
+  try {
+    const saved = localStorage.getItem("strumcraft_theme");
+    if (saved === "light" || saved === "dark") initial = saved;
+  } catch (_) {}
+  applyTheme(initial);
+  btn.addEventListener("click", () => {
+    const cur = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+    const next = cur === "light" ? "dark" : "light";
+    applyTheme(next);
+    try {
+      localStorage.setItem("strumcraft_theme", next);
+    } catch (_) {}
+  });
+})();
+
 // ============================================================================
 // Sidebar Recents Library & AI Score Copilot Drawer
 // ============================================================================

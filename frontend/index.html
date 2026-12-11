@@ -4,9 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>StrumCraft · 原声吉他弹唱编配工作台</title>
-  <link rel="stylesheet" href="/static/styles.css?v=atelier27" />
-  <link rel="stylesheet" href="/static/css/knowledge.css?v=atelier27" />
-  <link rel="stylesheet" href="/static/css/studio_shell_ai.css?v=atelier27" />
+  <link rel="stylesheet" href="/static/styles.css?v=atelier30" />
+  <link rel="stylesheet" href="/static/css/knowledge.css?v=atelier30" />
+  <link rel="stylesheet" href="/static/css/studio_shell_ai.css?v=atelier30" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("strumcraft_theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.setAttribute("data-theme", saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
   <!-- Top Navbar -->
@@ -179,6 +189,10 @@
           <button data-export="musicxml">导出 MusicXML (.musicxml)</button>
         </div>
       </div>
+      <button id="btnToggleTheme" class="theme-toggle-btn" type="button" title="切换工作台色调：深色工作室 / 暖白纸本" aria-label="切换工作台色调">
+        <svg class="ui-ico theme-ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <svg class="ui-ico theme-ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
       <button id="btnOpenAiAccount" class="btn-ai-account-pill" type="button" title="登录 Google Gemini 或配置自定义大模型 API">
         <span class="acct-status-dot" id="headerAiAcctDot"></span>
         <span id="headerAiAcctLabel">模型登录</span>
