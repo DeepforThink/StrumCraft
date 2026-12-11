@@ -1,70 +1,132 @@
-# StrumCraft · AI 原声吉他扒谱与弹唱编配工作台
+<div align="center">
 
-面向任意流行歌曲与吉他原曲的开源 AI 吉他扒谱、弹唱编配与乐理交互工作台，原生适配 **Apple Silicon (M1–M5)**，支持云端大模型（Google Gemini / OpenAI / DeepSeek）与本地离线模型（MLX）接入。
+# StrumCraft
 
-## 核心架构与能力
+**Open-Source, Local-First AI Guitar Transcription, Arrangement & Interactive TAB Studio**
 
-1. **多模型神经音频感知流水线（[backend/pipeline.py](backend/pipeline.py)）**：
-   - **人声与分轨分离（`separator.py`）**：macOS Apple Silicon 优先调用 `mlx-audio-separator`（BS-RoFormer / HTDemucs），自动回退 HPSS/中侧分离。
-   - **弹性锁相节拍与重拍追踪（`analyzer.py`）**：`Beat This!` 神经节拍 + 弹性锁相小节对齐，自动适配 `4/4`、`3/4`、`6/8` 拍号与段落速度漂移。
-   - **多声部吉他神经扒谱 + 立体声主音抢救（`polyphonic_guitar.py` / `stereo_guitar.py`）**：`MuScriptor-Large` 音符转录 + CQT 音高校验 + 左右声道立体声高音主旋律抢救 + `MERT` 吉他技法探针。
-   - **神经和弦与曲风画像（`neural_chords.py` / `music_profile.py`）**：低音轨辅助 Viterbi 和弦解码，自动识别七和弦、转位和弦与曲式段落。
+*Built natively for Apple Silicon (M1–M5) · Playability-First Guitar TABs · BYOM LLM Critic*
 
-2. **人类可弹指法编配 + 全曲段落级共识监修（`backend/arranger/`）**：
-   - **全局选调与变调夹优化（`capo.py`）** + **神经/动态规划把位指法（`neural_fretting.py` / `fretboard_dp.py`）**。
-   - **三连音/摇摆自适应量化与拍弦识别（`slap_and_voicing.py` / `playable_guitar_tab.py`）**。
-   - **音频自相似重复乐段共识融合（`motif_consensus.py`）**：先发现整曲 4/8 小节重复循环，直接计算 `guitar.wav` 逐小节 CQT 声学相似度，对听感相同的重复乐句执行多轮共识投票，消除单次人声串音并保持全曲重复乐句高度一致。
-   - **复音延音物理引擎（`sustain_physics.py`）**：同弦重拨严格截断不浑浊、拍弦自然制音、分解段落保留低音与空弦自然延音（`let ring`），同时保证同拍指型跨度不超过 4 品而不误砍高把位单音旋律。
-   - **全曲大模型编曲监修与对话助手（`arrangement_critic.py` / `ai_copilot.py`）**：支持一键全曲审修、自然语言手术级改谱与多步撤回。
+[English](README.md) · [简体中文](README_ZH.md)
 
-3. **模块化交互工作台（`frontend/`）**：
-   - 出版级 SVG 六线谱 + 和弦图 + 动态交互指板 + 简谱歌词逐拍对齐；
-   - 内置 **Karplus-Strong 物理建模木吉他合成器**，支持与原曲/伴奏分轨实时同步跟弹、不变调变速与节拍器；
-   - 内置吉他乐理知识学院与一键导出（**MIDI / MusicXML / SongSpec JSON / PDF 打印**）。
+[![License: MIT](https://img.shields.io/badge/License-MIT-amber.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
+[![Platform](https://img.shields.io/badge/Apple%20Silicon-MLX%20%2B%20PyTorch-black.svg)](#quick-start)
 
-## 目录结构
+</div>
 
-```text
-guitar-arranger/
-├── backend/
-│   ├── main.py                    # FastAPI 应用入口、静态挂载与健康检查
-│   ├── state.py                   # 路径、内存缓存与曲谱持久化
-│   ├── schema.py                  # Pydantic SongSpec 统一数据契约
-│   ├── pipeline.py                # 音频分析 → 编配端到端流水线
-│   ├── routes/                    # FastAPI 路由分组（songs / ai / capture）
-│   ├── audio/                     # 分轨、节拍、和弦、多声部转录、立体声抢救、技法与歌词
-│   ├── arranger/                  # 选调、指法、节奏量化、音频共识融合、延音物理与大模型监修
-│   ├── exporters/                 # MIDI & MusicXML 导出器
-│   └── services/                  # AI 助手、多模型账号/OAuth、本地 MLX 模型、桌面直采
-├── frontend/                      # 原生 ES Modules 工作台（无构建依赖）
-├── native/                        # macOS ScreenCaptureKit 桌面音频直采源码与二进制
-├── scripts/                       # Demo 音频生成器与离线 MERT 探针训练脚本
-└── tests/                         # 自动化单元测试与 API 集成测试
-```
+---
 
-## 快速启动
+> **Demo Showcase Slot**: Drop a 30–45s screen recording (`docs/demo.gif` or video link) here showing original audio vs. live Karplus-Strong playback + glowing interactive fretboard + Dark Studio / Warm Ivory Paper theme toggle + one-prompt AI score refinement.
+
+---
+
+## Why StrumCraft?
+
+Most AI music transcribers stop at raw MIDI notes — leaving guitarists with unplayable 10-fret stretches, inconsistent repeating verses, stray single-note plucks injected into pure strumming songs, and choppy sustain.
+
+**StrumCraft** focuses on **playability-oriented guitar arrangement**:
+
+1. **Dual-Engine: Faithful Guitar Transcription + Non-Guitar Song Arrangement**
+   - *Guitar-driven recordings*: Stereo lead-guitar rescue + polyphonic transcription (`MuScriptor-Large`) + CQT pitch verification + guitar technique detection (`MERT` probe).
+   - *Piano / synth / full-band pop songs*: Automatic section segmentation, global Capo (`0–7`) ergonomic optimization, and cohesive verse-arpeggio / chorus-strumming arrangement.
+2. **Strict Style-Boundary Guardrails (`StyleBoundaryPolicy`)**
+   - Pure strumming songs stay clean unified strumming (preserving 16th-note up-strums, blocking stray single-note pluck injections).
+   - Fingerstyle / arpeggio songs enforce simultaneous `<= 4`-fret hand spans while preserving expressive high-register single melody licks and natural polyphonic `let ring` sustain.
+3. **Audio-Verified Repeating-Motif Consensus**
+   - Automatically discovers 4-bar / 8-bar repeating cycles across the whole song and computes per-bar CQT audio similarity on `guitar.wav`.
+   - Repeats that are audibly the same riff are unified via multi-occurrence consensus voting — eliminating single-bar vocal bleed while guaranteeing human-consistent TABs.
+4. **Local-First & Bring-Your-Own-Model (BYOM) AI Copilot**
+   - Runs locally on Apple Silicon with zero monthly subscription fees (`mlx-audio-separator` + `mlx-lm` offline critic).
+   - Connect your own **Google Gemini / OpenAI / DeepSeek** API key (or Google OAuth) directly in the studio for whole-song holistic review and surgical natural-language TAB editing with multi-step undo.
+5. **All-in-One Practice & Learning Workbench**
+   - Editorial SVG TAB + chord diagrams + beat-aligned lyrics/Jianpu + live animated rosewood fretboard + Karplus-Strong acoustic guitar synthesizer (stem mixing, tempo scaling `0.5×–1.25×`, A–B section looping, count-in).
+   - Switchable **Dark Rosewood Studio** / **Warm Ivory Paper** themes, built-in Guitar Theory Academy, and **PDF / MIDI / MusicXML / JSON** export.
+
+---
+
+## How StrumCraft Compares
+
+| Dimension | Commercial Cloud Transcribers *(Songscription / Klangio)* | Backing Track Apps *(Chordify / Moises)* | Notation Players *(Guitar Pro / Soundslice)* | Raw Open-Source Models *(Basic Pitch / MuScriptor)* | **StrumCraft** |
+|---|---|---|---|---|---|
+| **End-to-End Scope** | Cloud audio → TAB | Chords + stems only | Manual authoring / playback | Raw MIDI notes only | **Transcribe + Arrange + Interactive Edit + Theory Hub** |
+| **Guitar Playability** | Detailed, but frequent stretches & repeat drift | Chord boxes only | Human-authored | Unplayable fret jumps, no groove/sustain | **Style boundaries, ≤4-fret pinch span, audio motif consensus, `let ring` physics** |
+| **AI Score Refinement** | Closed paid cloud AI | None | None | None | **BYOM (Gemini / OpenAI / DeepSeek / local MLX) + Undo** |
+| **Privacy & Cost** | Monthly subscription, cloud upload | Freemium / paid | Paid license / sub | Free, no UI | **MIT Open Source · Local-First · Zero Subscription** |
+
+---
+
+## Quick Start
+
+### One-Click Launch (macOS / Linux)
 
 ```bash
+git clone <your-repo-url>
 cd guitar-arranger
+./start.sh
+```
 
-# 1. 创建虚拟环境并安装核心依赖
+On first run, `./start.sh` creates `.venv`, auto-detects Apple Silicon (`arm64`) vs. generic PyTorch, installs dependencies, starts FastAPI at `http://127.0.0.1:8765`, and opens your browser automatically.
+
+> Tip: To skip heavy AI packages and try the fast lightweight core + built-in demo song first:
+> ```bash
+> INSTALL_AI=none ./start.sh
+> ```
+
+### Manual Setup
+
+```bash
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 
-# 2. 按平台安装 AI 模型依赖
-# Apple Silicon (macOS M1-M5) 完整本地栈：
+# Apple Silicon (macOS M1–M5) full local stack:
 .venv/bin/pip install -e ".[ai-torch,ai-mlx]"
-# Linux / Windows PyTorch 栈：
+
+# Linux / Windows PyTorch stack:
 # .venv/bin/pip install -e ".[ai-torch]"
 
-# 3. 启动本地服务
 .venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port 8765
 ```
 
-浏览器访问 `http://127.0.0.1:8765`，可直接点击 **「一键体验流行歌 Demo」** 或上传 MP3 / WAV / M4A / FLAC 开始扒谱；如需使用云端大模型审修与改谱，点击右上角 **「模型登录」** 接入 Google Gemini / OpenAI / DeepSeek，或直接设置环境变量 `GEMINI_API_KEY`。
+Open `http://127.0.0.1:8765` and click **示例曲谱 (Demo)** to test the complete workflow immediately, or upload any `MP3 / WAV / M4A / FLAC` track.
 
-## 运行测试
+---
+
+## Architecture
+
+```text
+guitar-arranger/
+├── start.sh                       # One-click environment setup & launcher
+├── pyproject.toml                 # Layered dependency groups (core / ai-torch / ai-mlx / dev)
+├── backend/
+│   ├── main.py                    # FastAPI entrypoint, static mounts & health check
+│   ├── state.py                   # Workspace paths, song cache & persistence
+│   ├── schema.py                  # Pydantic SongSpec data contract
+│   ├── pipeline.py                # End-to-end audio analysis -> arrangement pipeline
+│   ├── routes/                    # Modular FastAPI routers (songs / ai / capture)
+│   ├── audio/                     # Stem separation, Beat This!, chords, MuScriptor, stereo rescue, MERT, lyrics
+│   ├── arranger/                  # Capo, fretting DP/neural, style boundaries, motif consensus, sustain physics, critic
+│   ├── exporters/                 # Standard MIDI (.mid) & MusicXML (.musicxml)
+│   └── services/                  # AI copilot, multi-provider LLM/OAuth, local MLX LLM, macOS capture
+├── frontend/                      # Zero-build ES Modules workbench (SVG TAB, fretboard, WebAudio synth, themes)
+├── native/                        # macOS ScreenCaptureKit desktop audio capture helper
+├── scripts/                       # Synthetic demo song generator & offline MERT probe trainer
+└── tests/                         # Unit & API integration test suite (35 tests)
+```
+
+---
+
+## Running Tests
 
 ```bash
 .venv/bin/pytest -v
 ```
+
+---
+
+## Copyright & Responsible Use
+
+This repository contains **no copyrighted audio recordings or third-party commercial tabs** (only a synthetic demo generator in `scripts/generate_demo_song.py`). Users are responsible for complying with applicable copyright laws for any personal audio files analyzed locally.
+
+## License
+
+Released under the [MIT License](LICENSE).
