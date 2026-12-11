@@ -916,6 +916,118 @@ def test_audio_verified_repeating_motif_consensus_unification():
     assert any(n.string == 1 and n.fret == 8 for e in spec.measures[0].events for n in e.notes)
 
 
+def test_style_boundary_enforcement_strum_vs_fingerstyle():
+    from backend.arranger.arrangement_critic import (
+        resolve_style_boundary,
+        review_and_refine_arrangement,
+    )
+    from backend.audio.polyphonic_guitar import PolyGuitarNote
+    from backend.schema import (
+        AnalysisDiagnostics,
+        ChordSpan,
+        MeasureSpec,
+        SongMeta,
+        SongSpec,
+        StringFret,
+        TabEvent,
+    )
+
+    def _strum_bar(idx: int, sym: str, inject_stray_pluck: bool = False) -> MeasureSpec:
+        notes = [
+            StringFret(string=6, fret=3),
+            StringFret(string=4, fret=0),
+            StringFret(string=3, fret=0),
+            StringFret(string=2, fret=0),
+            StringFret(string=1, fret=3),
+        ]
+        evs = [
+            TabEvent(beat_offset=0.0, duration_beats=1.0, event_type="strum_down", notes=notes),
+            TabEvent(beat_offset=1.0, duration_beats=0.75, event_type="strum_down", notes=notes),
+            TabEvent(beat_offset=1.75, duration_beats=0.25, event_type="strum_up", notes=notes),
+            TabEvent(beat_offset=2.0, duration_beats=0.25, event_type="strum_down", notes=notes),
+            TabEvent(beat_offset=2.25, duration_beats=0.25, event_type="strum_up", notes=notes),
+            TabEvent(beat_offset=2.5, duration_beats=0.5, event_type="strum_down", notes=notes),
+            TabEvent(beat_offset=3.0, duration_beats=0.5, event_type="strum_down", notes=notes),
+            TabEvent(beat_offset=3.5, duration_beats=0.25, event_type="strum_down", notes=notes),
+            TabEvent(beat_offset=3.75, duration_beats=0.25, event_type="strum_up", notes=notes),
+        ]
+        if inject_stray_pluck:
+            evs.append(
+                TabEvent(
+                    beat_offset=1.75,
+                    duration_beats=0.25,
+                    event_type="pluck",
+                    notes=[StringFret(string=1, fret=3)],
+                )
+            )
+            evs.append(
+                TabEvent(
+                    beat_offset=1.50,
+                    duration_beats=0.25,
+                    event_type="pluck",
+                    notes=[StringFret(string=1, fret=3)],
+                )
+            )
+        return MeasureSpec(
+            index=idx,
+            start_time=idx * 3.2,
+            end_time=(idx + 1) * 3.2,
+            section="verse",
+            pattern_name="16分统一扫弦 (↓ ↓ ↑ ↓ ↑ ↓ ↓ ↓ ↑)",
+            play_chords=[ChordSpan(symbol=sym, beat_offset=0.0, duration_beats=4.0)],
+            events=evs,
+        )
+
+    measures = [
+        _strum_bar(0, "G"),
+        _strum_bar(1, "Em7", inject_stray_pluck=True),
+        _strum_bar(2, "A"),
+        _strum_bar(3, "Am7"),
+        _strum_bar(4, "G"),
+        _strum_bar(5, "Em7"),
+        _strum_bar(6, "A"),
+        _strum_bar(7, "Am7"),
+    ]
+    spec = SongSpec(
+        meta=SongMeta(
+            song_id="test_strum_boundary",
+            title="Strum Boundary Test",
+            duration=25.6,
+            bpm=75.0,
+            time_signature="4/4",
+            beats_per_measure=4,
+            original_key="Ab",
+            play_key="G",
+            capo=1,
+            arrangement_style="transcribe",
+            guitar_play_style="strum",
+        ),
+        measures=measures,
+        diagnostics=AnalysisDiagnostics(total_measures=8, beat_count=32),
+    )
+
+    pol = resolve_style_boundary(spec)
+    assert pol.mode == "strum"
+    assert pol.allow_single_note_high_injection is False
+    assert pol.allow_off16_flatten is False
+
+    # Even when raw_poly_notes has repeated high notes, a pure strumming song MUST NOT inject p1 plucks,
+    # MUST clean the pre-existing stray plucks in bar 2, and MUST preserve all 16th-note up-strums (1.75/2.25/3.75)!
+    raw_hi = [
+        PolyGuitarNote(start_sec=0.40, end_sec=0.70, midi_pitch=68, velocity=0.90),
+        PolyGuitarNote(start_sec=0.80, end_sec=1.10, midi_pitch=68, velocity=0.90),
+        PolyGuitarNote(start_sec=1.20, end_sec=1.50, midi_pitch=68, velocity=0.90),
+    ]
+    rep = review_and_refine_arrangement(spec, raw_poly_notes=raw_hi, use_llm=False)
+    assert rep["style_boundary"] == "strum"
+    assert rep["restored_repeated_high_notes"] == 0
+    for m in spec.measures:
+        assert all(e.event_type in {"strum_down", "strum_up", "mute"} for e in m.events)
+        beats = [round(e.beat_offset, 2) for e in m.events]
+        assert beats == [0.0, 1.0, 1.75, 2.0, 2.25, 2.5, 3.0, 3.5, 3.75]
+
+
+
 
 
 

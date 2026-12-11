@@ -15,9 +15,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from backend.arranger.sustain_physics import (
+    _bar_is_strum,
     _fix_impossible_stretch,
     _refresh_pattern_name,
     _sf_midi,
+    resolve_style_boundary,
 )
 from backend.schema import MeasureSpec, SongSpec, StringFret, TabEvent
 
@@ -178,6 +180,11 @@ def unify_audio_verified_repeating_motifs(
 ) -> List[Dict[str, Any]]:
     """Audio-Verified Repeating-Motif Consensus Unification (音频自相似重复乐段共识融合)."""
     if not cycles:
+        return []
+    policy = resolve_style_boundary(spec)
+    # Pure strumming songs already follow a unified chord-strumming pattern; never inject
+    # single-note fingerstyle plucks or flatten 16th-note strumming grooves!
+    if policy.mode == "strum":
         return []
     import numpy as np
 
@@ -500,6 +507,9 @@ def audit_and_refine_holistic_cycles(
 ) -> List[Dict[str, Any]]:
     """Holistic cross-cycle rhythm & slap-beat coherence check across repeating song sections."""
     actions: List[Dict[str, Any]] = []
+    policy = resolve_style_boundary(spec)
+    if not policy.allow_off16_flatten and not policy.allow_fingerstyle_slap:
+        return actions
     capo = spec.meta.capo
     bpm_beats = spec.meta.beats_per_measure
 
@@ -521,8 +531,10 @@ def audit_and_refine_holistic_cycles(
             sorted_r = sorted(off16_ratios)
             med_off16 = sorted_r[len(sorted_r) // 2]
 
-            if med_off16 <= 0.22:
+            if policy.allow_off16_flatten and med_off16 <= 0.22:
                 for pm, r in zip(peer_ms, off16_ratios):
+                    if _bar_is_strum(pm):
+                        continue
                     if r >= 0.35:
                         if snap_drifted_off16_to_8th_grid(pm, capo=capo, beats_per_measure=bpm_beats):
                             actions.append({"bar": pm.index + 1, "action": "fix_cycle_rhythm_drift"})

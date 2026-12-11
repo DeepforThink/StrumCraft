@@ -43,12 +43,15 @@ from backend.arranger.motif_consensus import (
     unify_audio_verified_repeating_motifs,
 )
 from backend.arranger.sustain_physics import (
+    StyleBoundaryPolicy,
     _bar_is_strum,
     _fix_impossible_stretch,
     _refresh_pattern_name,
     _sf_midi,
     clean_fingerstyle_ergonomics,
+    clean_strumming_boundaries,
     optimize_polyphonic_sustain_and_let_ring,
+    resolve_style_boundary,
 )
 logger = logging.getLogger(__name__)
 
@@ -157,9 +160,8 @@ def audit_arrangement(
     capo = spec.meta.capo
     bpm_beats = spec.meta.beats_per_measure
 
-    active = [m for m in measures if m.events]
-    strum_ratio = (sum(1 for m in active if _bar_is_strum(m)) / max(1, len(active))) if active else 0.0
-    is_fingerstyle_song = strum_ratio < 0.45
+    policy = resolve_style_boundary(spec)
+    is_fingerstyle_song = policy.mode == "fingerstyle"
 
     anomalies: List[BarAnomaly] = []
     for idx, m in enumerate(measures):
@@ -168,6 +170,7 @@ def audit_arrangement(
         flags: List[str] = []
         details: Dict[str, Any] = {}
         chord = "+".join(c.symbol for c in m.play_chords if c.symbol and c.symbol != "N") or "N"
+        bar_is_strum = _bar_is_strum(m)
 
         # 1. Beat-1 percussive slap with no pitched bass anchor
         has_b1_slap = any(e.beat_offset <= 0.05 and e.technique == "slap" for e in m.events)
@@ -187,20 +190,30 @@ def audit_arrangement(
             flags.append("impossible_stretch")
             details["stretch_beats"] = bad_stretch_beats
 
-        # 3. Isolated 1-bar strumming whiplash inside a fingerstyle song
-        if is_fingerstyle_song and _bar_is_strum(m):
+        # 3. Style-boundary violation checks (strictly per classified song archetype!)
+        if policy.mode == "fingerstyle" and bar_is_strum:
             prev_strum = idx > 0 and _bar_is_strum(measures[idx - 1])
             next_strum = idx + 1 < len(measures) and _bar_is_strum(measures[idx + 1])
             if not prev_strum and not next_strum:
                 flags.append("style_whiplash")
+        elif policy.mode == "strum" and bar_is_strum:
+            # Pure strumming boundary: flag stray single/double-string fingerstyle plucks!
+            stray_plucks = [
+                e for e in m.events
+                if e.event_type == "pluck" and e.technique != "slap" and len(e.notes) <= 2
+            ]
+            if stray_plucks:
+                flags.append("stray_pluck_in_strum")
+                details["stray_pluck_count"] = len(stray_plucks)
 
         # 4. Overcrowded mix-bleed clutter (>= 13 events in a single 4/4 bar)
         if len(m.events) >= 13 and bpm_beats == 4:
             flags.append("overcrowded_clutter")
             details["event_count"] = len(m.events)
 
-        # 5. Dropped consecutive same-pitch high melody notes (MIDI >= 64)
-        if raw_poly_notes:
+        # 5. Dropped consecutive same-pitch high melody notes (ONLY allowed in fingerstyle/melody bars,
+        #    NEVER inside strumming bars or pure strumming songs!)
+        if raw_poly_notes and policy.allow_single_note_high_injection and not bar_is_strum:
             missing_rep = _find_missing_repeated_high_notes(m, raw_poly_notes, capo, bpm_beats)
             if missing_rep:
                 flags.append("dropped_repeated_high_note")
@@ -421,8 +434,10 @@ def _run_llm_critic(
         ),
     )[:12]
 
+    policy = resolve_style_boundary(spec)
     lines = [
         f"曲目: {spec.meta.title} | 调式: {spec.meta.play_key} (Capo {spec.meta.capo}) | BPM: {spec.meta.bpm} | 总小节: {len(spec.measures)}",
+        f"【曲种演奏边界（必须严格遵守）】: {policy.label_zh}",
     ]
     if cycles:
         lines.append("【全曲重复段落结构总览（请从整曲重复律动一致性角度审视）】:")
@@ -504,6 +519,7 @@ def review_and_refine_arrangement(
     Mutates `spec.measures` in-place (only with verified playability/musicality improvements)
     and returns a structured Chinese review report saved into `spec.diagnostics.arrangement_review`.
     """
+    policy = resolve_style_boundary(spec)
     cycles = discover_holistic_song_cycles(spec)
     holistic_actions = audit_and_refine_holistic_cycles(spec, cycles)
     motif_actions = unify_audio_verified_repeating_motifs(
@@ -516,12 +532,13 @@ def review_and_refine_arrangement(
     if not anomalies and not holistic_actions:
         report = {
             "critic_engine": "symbolic_audit",
+            "style_boundary": policy.mode,
             "flagged_bars": 0,
             "fixed_bars": 0,
             "restored_repeated_high_notes": 0,
             "cycles_detected": len(cycles),
             "actions": [],
-            "summary_zh": "全曲段落级与编曲自审通过：重复循环律动、把位跨度与连弹高音均无异常。",
+            "summary_zh": f"全曲按【{policy.mode}】边界自审通过：重复循环律动、把位跨度与演奏边界均无异常。",
         }
         spec.diagnostics.arrangement_review = report
         return report
@@ -576,7 +593,12 @@ def review_and_refine_arrangement(
                 fixed_bars.add(a.bar_num)
                 actions_log.append({"bar": a.bar_num, "action": "prune_clutter"})
 
-        if "dropped_repeated_high_note" in a.flags and llm_choice != "keep":
+        if "stray_pluck_in_strum" in a.flags and policy.mode == "strum":
+            if clean_strumming_boundaries(m, capo):
+                fixed_bars.add(a.bar_num)
+                actions_log.append({"bar": a.bar_num, "action": "clean_stray_pluck_in_strum"})
+
+        if "dropped_repeated_high_note" in a.flags and policy.allow_single_note_high_injection and not _bar_is_strum(m) and llm_choice != "keep":
             missing_items = a.details.get("missing_high", [])
             n_res = _fix_restore_repeated_high_notes(m, missing_items, capo)
             if n_res > 0:
@@ -584,28 +606,34 @@ def review_and_refine_arrangement(
                 fixed_bars.add(a.bar_num)
                 actions_log.append({"bar": a.bar_num, "action": "restore_repeated_high", "count": n_res})
 
-        if llm_choice == "fix_cycle_rhythm_drift":
+        if llm_choice == "fix_cycle_rhythm_drift" and policy.allow_off16_flatten and not _bar_is_strum(m):
             if snap_drifted_off16_to_8th_grid(m, capo=capo, beats_per_measure=spec.meta.beats_per_measure):
                 fixed_bars.add(a.bar_num)
                 actions_log.append({"bar": a.bar_num, "action": "fix_cycle_rhythm_drift"})
 
-    # Global polyphonic sustain (`let ring`), same-string overlap clamp, and ergonomic cleanup
-    active_ms = [m for m in spec.measures if m.events]
-    is_fingerstyle_song = (
-        sum(1 for m in active_ms if _bar_is_strum(m)) / max(1, len(active_ms)) < 0.45
-        if active_ms
-        else False
-    )
+    # Global per-archetype physical boundary enforcement
     sustain_fixed = 0
     for m in spec.measures:
         if not m.events:
             continue
+        if policy.mode == "strum":
+            c_str = clean_strumming_boundaries(m, capo)
+            if c_str:
+                sustain_fixed += 1
+                fixed_bars.add(m.index + 1)
+            continue
+
         is_arp_sec = (
-            is_fingerstyle_song
+            policy.allow_polyphonic_let_ring
+            and not _bar_is_strum(m)
             and not any(e.technique == "slap" for e in m.events)
             and m.section in {"bridge", "outro", "interlude", "intro"}
         )
-        c_erg = clean_fingerstyle_ergonomics(m, capo, remove_stray_strums=is_fingerstyle_song)
+        c_erg = clean_fingerstyle_ergonomics(
+            m,
+            capo,
+            remove_stray_strums=(policy.mode == "fingerstyle"),
+        )
         c_sus = optimize_polyphonic_sustain_and_let_ring(
             m,
             beats_per_measure=spec.meta.beats_per_measure,
@@ -616,20 +644,24 @@ def review_and_refine_arrangement(
             if c_erg:
                 fixed_bars.add(m.index + 1)
 
+    detail_parts: List[str] = []
+    if restored_hi_total:
+        detail_parts.append(f"补回 {restored_hi_total} 个连弹高音")
+    if sustain_fixed:
+        detail_parts.append(f"按【{policy.mode}】边界优化 {sustain_fixed} 个小节")
+    detail_suffix = f"（{'，'.join(detail_parts)}）" if detail_parts else ""
     summary_zh = (
         str(llm_plan.get("summary_zh")).strip()
         if (llm_plan and llm_plan.get("summary_zh"))
         else (
-            f"编曲自审共检出 {len(anomalies)} 个疑似异常小节，已自动修正 {len(fixed_bars)} 个小节"
-            + (f"（补回 {restored_hi_total} 个连弹高音" if restored_hi_total else "（")
-            + (f"，优化 {sustain_fixed} 个小节延音与指法" if sustain_fixed else "")
-            + "）。"
+            f"编曲自审共检出 {len(anomalies)} 个疑似异常小节，已自动修正 {len(fixed_bars)} 个小节{detail_suffix}。"
         )
     )
 
     report = {
         "critic_engine": f"{critic_model_label}+symbolic" if llm_plan else "symbolic_audit",
         "model_label": critic_model_label if llm_plan else "内置乐理审修",
+        "style_boundary": policy.mode,
         "flagged_bars": len(anomalies),
         "fixed_bars": len(fixed_bars),
         "restored_repeated_high_notes": restored_hi_total,

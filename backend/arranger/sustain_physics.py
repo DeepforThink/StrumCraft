@@ -10,10 +10,72 @@ Extracted from `arrangement_critic.py` to keep physical playability & sustain ru
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import List
 
 from backend.arranger.theory import STANDARD_TUNING_MIDI
-from backend.schema import MeasureSpec, StringFret, TabEvent
+from backend.schema import MeasureSpec, SongSpec, StringFret, TabEvent
+
+
+@dataclass(frozen=True)
+class StyleBoundaryPolicy:
+    """Hard per-archetype musical guardrails enforced after song-style classification.
+
+    Once a song is classified as pure strumming (`strum`), fingerstyle (`fingerstyle`),
+    or mixed (`hybrid`), every downstream auditor, motif unifier, sustain optimizer, and
+    LLM critic MUST obey these boundaries so techniques never leak across genres.
+    """
+
+    mode: str  # "strum" | "fingerstyle" | "hybrid"
+    label_zh: str
+    allow_single_note_high_injection: bool
+    allow_strum_events: bool
+    allow_off16_flatten: bool
+    allow_polyphonic_let_ring: bool
+    allow_fingerstyle_slap: bool
+
+
+def resolve_style_boundary(spec: SongSpec) -> StyleBoundaryPolicy:
+    """Resolve strict style boundaries from `spec.meta.guitar_play_style`, `arrangement_style`,
+    and the actual ratio of strumming bars in the song."""
+    active = [m for m in spec.measures if m.events]
+    strum_ratio = (
+        sum(1 for m in active if _bar_is_strum(m)) / max(1, len(active))
+        if active
+        else 0.0
+    )
+    play_style = (spec.meta.guitar_play_style or "").lower()
+    arr_style = (spec.meta.arrangement_style or "").lower()
+
+    if arr_style == "simple_strum" or (play_style == "strum" and strum_ratio >= 0.55) or strum_ratio >= 0.72:
+        return StyleBoundaryPolicy(
+            mode="strum",
+            label_zh="纯扫弦律动边界（禁止插入单音抓弦/指弹拍弦，保留16分扫弦切分）",
+            allow_single_note_high_injection=False,
+            allow_strum_events=True,
+            allow_off16_flatten=False,
+            allow_polyphonic_let_ring=False,
+            allow_fingerstyle_slap=False,
+        )
+    if strum_ratio < 0.30 and play_style != "strum":
+        return StyleBoundaryPolicy(
+            mode="fingerstyle",
+            label_zh="指弹/分解律动边界（禁止孤立扫弦箭头，保留高把位旋律与自然延音）",
+            allow_single_note_high_injection=True,
+            allow_strum_events=False,
+            allow_off16_flatten=True,
+            allow_polyphonic_let_ring=True,
+            allow_fingerstyle_slap=True,
+        )
+    return StyleBoundaryPolicy(
+        mode="hybrid",
+        label_zh="混合编配边界（扫弦小节禁插单音抓弦，分解小节禁混孤立扫弦）",
+        allow_single_note_high_injection=False,
+        allow_strum_events=True,
+        allow_off16_flatten=False,
+        allow_polyphonic_let_ring=True,
+        allow_fingerstyle_slap=True,
+    )
 
 
 def _sf_midi(sf: StringFret, capo: int) -> int:
@@ -41,7 +103,12 @@ def _refresh_pattern_name(m: MeasureSpec) -> str:
     has_slap = any(e.technique == "slap" for e in evs)
     has_tech = any(e.technique in {"hammer", "pull", "slide"} for e in evs)
     if is_strum:
-        body = f"8分扫弦律动 ({len(evs)}下)"
+        # Preserve original unified strumming label if already descriptive (e.g. "16分统一扫弦 (↓ ↓ ↑ ...)")
+        if "统一扫弦" in m.pattern_name:
+            return m.pattern_name
+        has_16th = any((int(round(e.beat_offset * 4.0)) % 2) == 1 for e in pitched)
+        sub_lbl = "16分扫弦律动" if has_16th else "8分扫弦律动"
+        body = f"{sub_lbl} ({len(evs)}下)"
     elif has_slap and has_tech:
         body = f"拍弦+击滑加花 ({len(evs)}音)"
     elif has_slap:
@@ -214,4 +281,55 @@ def clean_fingerstyle_ergonomics(
 
     if _fix_impossible_stretch(m, capo):
         changed = True
+    return changed
+
+
+def clean_strumming_boundaries(
+    m: MeasureSpec,
+    capo: int,
+) -> bool:
+    """Enforce pure strumming boundaries inside a strumming song measure:
+      - Removes stray single-note `pluck` events (`p1`/`p2`) mistakenly injected on top of or
+        between strumming strokes (e.g. `1.75↑ + 1.75p1`, `1.50p1`).
+      - Converts any fingerstyle `technique="slap"` into a clean strumming `mute` stroke.
+      - Deduplicates exact same-beat collisions (preferring `strum_down`/`strum_up`/`mute`).
+      - Enforces playable simultaneous <= 4-fret chord shapes.
+    """
+    evs = m.events
+    if not evs:
+        return False
+    changed = False
+
+    has_strums = any(e.event_type in {"strum_down", "strum_up"} for e in evs)
+    if has_strums:
+        # 1. Strip stray fingerstyle single/double-string plucks embedded in a strumming bar
+        filtered: List[TabEvent] = []
+        for ev in evs:
+            if ev.event_type == "pluck" and ev.technique != "slap" and len(ev.notes) <= 2:
+                changed = True
+                continue
+            if ev.technique == "slap":
+                ev.event_type = "mute"
+                ev.technique = "palm_mute"
+                changed = True
+            filtered.append(ev)
+        evs = filtered
+
+    # 2. Deduplicate exact same-beat events (preferring strum_down/strum_up/mute)
+    evs.sort(key=lambda e: (e.beat_offset, 0 if e.event_type in {"strum_down", "strum_up", "mute"} else 1))
+    deduped: List[TabEvent] = []
+    for ev in evs:
+        if deduped and abs(ev.beat_offset - deduped[-1].beat_offset) < 0.02:
+            changed = True
+            continue
+        deduped.append(ev)
+
+    if len(deduped) != len(m.events) or changed:
+        m.events = deduped
+        changed = True
+
+    if _fix_impossible_stretch(m, capo):
+        changed = True
+    if changed:
+        m.pattern_name = _refresh_pattern_name(m)
     return changed

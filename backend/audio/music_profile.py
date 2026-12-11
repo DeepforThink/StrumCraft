@@ -262,14 +262,19 @@ def infer_genre_and_profile(
     else:
         tags.append("非吉他原曲改编")
 
-    if has_slap_groove:
+    # Respect classified guitar_play_style boundaries: pure strumming songs never get labeled as fingerstyle slap!
+    effective_slap = bool(has_slap_groove and guitar_play_style != "strum")
+    if guitar_play_style == "strum":
+        if has_mute_groove or has_slap_groove:
+            tags.append("16分切音扫弦")
+        else:
+            tags.append("扫弦律动主导")
+    elif effective_slap:
         tags.append("指弹拍弦律动")
     elif has_mute_groove:
         tags.append("16分切音扫弦")
     elif guitar_play_style == "arpeggio":
         tags.append("分解和弦主导")
-    elif guitar_play_style == "strum":
-        tags.append("扫弦律动主导")
 
     if seventh_ratio >= 0.25:
         tags.append("丰富七和弦色彩")
@@ -288,12 +293,16 @@ def infer_genre_and_profile(
         summary = (
             f"本曲属于典型的 {genre_en}（{genre_zh}）风格，原调 {original_key}，"
             f"核心和声包含较多七和弦与离调色彩（常见级数：{roman_summary or 'I → vi7 → ii7 → V'}）。"
-            f"{capo_tip}，右手注意切分重拍与{'拇指拍弦（拍✕）' if has_slap_groove else '轻快切音扫弦'}的松弛感。"
+            f"{capo_tip}，右手注意切分重拍与{'拇指拍弦（拍✕）' if effective_slap else '轻快切音扫弦'}的松弛感。"
         )
-        prior_desc = "弹奏要点：突出七和弦（maj7 / m7）的松弛延音，反拍轻带拍弦或切分律动。"
+        prior_desc = (
+            "弹奏要点：突出七和弦（maj7 / m7）的松弛延音，反拍轻带拍弦或切分律动。"
+            if effective_slap
+            else "弹奏要点：保持稳定 16 分扫弦摆动与切音律动，清晰带出七和弦色彩。"
+        )
     elif genre_id == "indie_alt":
         summary = (
-            f"本曲偏向 {genre_en}（{genre_zh}）气质，原调 {original_key}，吉他声部空间感强且{'带有明显指弹拍弦（拍✕）与反拍抓弦' if has_slap_groove else '注重干净分解与延音共鸣'}。"
+            f"本曲偏向 {genre_en}（{genre_zh}）气质，原调 {original_key}，吉他声部空间感强且{'带有明显指弹拍弦（拍✕）与反拍抓弦' if effective_slap else '注重干净分解与延音共鸣'}。"
             f"{capo_tip}，保持左手和弦手型稳定，让每根弦自然延音即可还原原曲氛围。"
         )
         prior_desc = "弹奏要点：保持开放或中把位手型稳定，让各弦自然留白延音。"
