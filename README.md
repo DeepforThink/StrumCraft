@@ -101,6 +101,28 @@ python3 -m venv .venv
 
 Open `http://127.0.0.1:8765` and click **示例曲谱 (Demo)** to test the complete workflow immediately, or upload any `MP3 / WAV / M4A / FLAC` track.
 
+### Full SOTA Model Reproduction (`scripts/download_models.py`)
+
+To avoid blocking startup on slow networks, heavy neural weights (`MuScriptor-Large`, `Fretting-Transformer`, `MERT-v1-95M`, `Qwen2.5-3B-4bit`) load from your local HuggingFace cache and gracefully fall back if not yet cached. To reproduce **full SOTA transcription quality**, run the bundled pre-downloader once:
+
+```bash
+# 1. Check which SOTA models are already cached
+.venv/bin/python scripts/download_models.py --check
+
+# 2. Download all public SOTA models (~2.5 GB: BTC-Chord, Fretting-Transformer, MERT-95M, local Qwen2.5 MLX)
+.venv/bin/python scripts/download_models.py --standard
+
+# 3. Download FULL SOTA stack including gated MuScriptor-Large (~5.1 GB total)
+#    Step A: Accept the model license at https://huggingface.co/MuScriptor/muscriptor-large
+#    Step B: Pass your HuggingFace token (or run `hf auth login` first)
+HF_TOKEN=hf_your_token .venv/bin/python scripts/download_models.py --full
+```
+
+> **Network & Platform Notes**:
+> - **HuggingFace Mirror**: Set `HF_ENDPOINT=https://hf-mirror.com` before the command above if direct access to `huggingface.co` is slow.
+> - **macOS Apple Silicon (M1–M5, 16 GB+ recommended)**: Full native stack (uses macOS `afconvert`, `mlx-audio-separator` BS-RoFormer, `mlx-lm`, and ScreenCaptureKit capture).
+> - **Linux / Windows**: Install system `ffmpeg` for MP3/M4A decoding; PyTorch neural models (`Beat This!`, `BTC-Chord`, `MuScriptor`, `Fretting-Transformer`, `MERT`) work out of the box, and you can connect Google Gemini / OpenAI / DeepSeek via the topbar **模型登录** modal instead of local MLX.
+
 ---
 
 ## Architecture

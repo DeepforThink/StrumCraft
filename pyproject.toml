@@ -28,7 +28,10 @@ ai-torch = [
     "torchaudio>=2.4",
     "transformers>=4.45",
     "huggingface-hub>=0.25",
-    "beat_this",
+    "einops>=0.7",
+    "rotary-embedding-torch>=0.6",
+    "soxr>=0.5",
+    "beat-this",
     "muscriptor",
 ]
 # Apple Silicon native MLX acceleration (BS-RoFormer/Demucs stem separation + local Qwen2.5 LLM)

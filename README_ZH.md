@@ -99,6 +99,28 @@ python3 -m venv .venv
 
 打开 `http://127.0.0.1:8765`，可直接点击 **「示例曲谱」** 体验完整流程，或上传 MP3 / WAV / M4A / FLAC 开始扒谱；点击右上角 **「模型登录」** 可接入云端大模型。
 
+### 满血 SOTA 模型一键预下载（`scripts/download_models.py`）
+
+为了防止首次运行时在后台静默卡死，重型神经权重（`MuScriptor-Large`、`Fretting-Transformer`、`MERT-v1-95M`、`Qwen2.5-3B-4bit`）默认只读取本地 HuggingFace 缓存，未缓存时会自动降级到轻量方案。如需**100% 复现完整 SOTA 精度**，运行一次内置模型下载脚本即可：
+
+```bash
+# 1. 检查本机 5 个核心模型的缓存状态（纯离线，不耗流量）
+.venv/bin/python scripts/download_models.py --check
+
+# 2. 一键下载所有公开免申请 SOTA 模型（约 2.5 GB：BTC和弦 + 神经指法 + MERT技法 + 本地MLX大模型）
+.venv/bin/python scripts/download_models.py --standard
+
+# 3. 一键下载满血完整栈（含受限模型 MuScriptor-Large，共约 5.1 GB）
+#    先在浏览器打开 https://huggingface.co/MuScriptor/muscriptor-large 点击同意协议，
+#    然后传入你的 HuggingFace Token（或先执行 `hf auth login`）：
+HF_TOKEN=hf_你的密钥 .venv/bin/python scripts/download_models.py --full
+```
+
+> **网络与跨平台提示**：
+> - **国内网络镜像加速**：在上方命令前加 `HF_ENDPOINT=https://hf-mirror.com` 即可走国内镜像高速拉取。
+> - **macOS Apple Silicon（推荐 M1–M5、16GB+ 内存）**：完整满血支持（原生 `afconvert` 免装 ffmpeg、MLX BS-RoFormer 分轨、本地 MLX 大模型与桌面内录）。
+> - **Linux / Windows**：请先在系统安装 `ffmpeg`（用于解码 MP3/M4A）；PyTorch 神经模型（`Beat This!`、`BTC-Chord`、`MuScriptor`、`Fretting-Transformer`、`MERT`）可直接运行，大模型审修可在页面右上角接入自己的 Google Gemini / DeepSeek / OpenAI API。
+
 ---
 
 ## 目录结构
