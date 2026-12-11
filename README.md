@@ -60,8 +60,8 @@ Most AI music transcribers stop at raw MIDI notes — leaving guitarists with un
 ### One-Click Launch (macOS / Linux)
 
 ```bash
-git clone <your-repo-url>
-cd guitar-arranger
+git clone https://github.com/DeepforThink/StrumCraft.git
+cd StrumCraft
 ./start.sh
 ```
 

@@ -58,8 +58,8 @@
 ### 方式一：一键启动脚本（推荐，macOS / Linux）
 
 ```bash
-git clone <your-repo-url>
-cd guitar-arranger
+git clone https://github.com/DeepforThink/StrumCraft.git
+cd StrumCraft
 ./start.sh
 ```
 
