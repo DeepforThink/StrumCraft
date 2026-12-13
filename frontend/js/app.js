@@ -965,12 +965,20 @@ async function submitUpload(e) {
   fd.append("lyrics", $("inputLyrics").value);
   fd.append("beats_per_measure", $("inputBeats").value);
   fd.append("difficulty", $("inputDifficulty").value);
-  fd.append("prefer_demucs", $("inputEngine").value);
+  const engineVal = $("inputEngine").value;
+  if (engineVal === "llm_direct") {
+    fd.append("arrangement_style", "llm_direct");
+    fd.append("prefer_demucs", "false");
+  } else {
+    fd.append("prefer_demucs", engineVal);
+  }
 
   $("uploadModal").classList.add("hidden");
   showLoading(
     `正在分析《${$("inputTitle").value || fileInput.files[0].name}》...`,
-    "音频解码 → 谐波/低音/打击乐分离 → 重拍与曲式分析 → 和弦解码与智能 Capo 编配"
+    engineVal === "llm_direct"
+      ? "正在将音频直接发送给已连接的多模态音频大模型（无规则覆盖，直出原曲还原/情感编配谱）..."
+      : "音频解码 → 谐波/低音/打击乐分离 → 重拍与曲式分析 → 和弦解码与智能 Capo 编配"
   );
 
   try {
@@ -1339,6 +1347,51 @@ function wireEvents() {
   $("btnCloseUpload").addEventListener("click", closeUpload);
   $("btnCancelUpload").addEventListener("click", closeUpload);
   $("uploadForm").addEventListener("submit", submitUpload);
+
+  // External TAB Importer Modal (Codex / GPT-6.3 Astra / ASCII TAB / JSON / MusicXML)
+  const closeImportModal = () => $("importTabModal")?.classList.add("hidden");
+  $("btnHeroImportTab")?.addEventListener("click", () => {
+    $("importTabModal")?.classList.remove("hidden");
+  });
+  $("btnCloseImportTab")?.addEventListener("click", closeImportModal);
+  $("btnCancelImportTab")?.addEventListener("click", closeImportModal);
+  $("importTabModal")?.querySelector(".modal-backdrop")?.addEventListener("click", closeImportModal);
+  $("importTabForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const txt = ($("impTabText")?.value || "").trim();
+    const tabFile = $("impTabFile")?.files?.[0];
+    if (!txt && !tabFile) {
+      alert("请粘贴六线谱/JSON/MusicXML 内容，或选择一个谱面文件。");
+      return;
+    }
+    const fd = new FormData();
+    fd.append("tab_text", txt);
+    if (tabFile) fd.append("tab_file", tabFile);
+    const audFile = $("impAudioFile")?.files?.[0];
+    if (audFile) fd.append("audio", audFile);
+    fd.append("title", $("impTitle")?.value || "");
+    fd.append("artist", $("impArtist")?.value || "Unknown Artist");
+    fd.append("bpm", $("impBpm")?.value || "90");
+    fd.append("play_key", $("impKey")?.value || "C");
+    fd.append("capo", $("impCapo")?.value || "0");
+
+    closeImportModal();
+    showLoading("正在解析导入的六线谱...", "完整保留原始指法、和弦与技法（零规则改写）");
+    try {
+      const res = await fetch("/api/import-tab", { method: "POST", body: fd });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || `HTTP ${res.status}`);
+      }
+      state.spec = await res.json();
+      renderAll(true);
+    } catch (err) {
+      alert("导入失败：" + err.message);
+      $("loadingState").classList.add("hidden");
+      if (state.spec) $("studioWorkspace").classList.remove("hidden");
+      else $("emptyState").classList.remove("hidden");
+    }
+  });
 
   const openCapture = () => {
     $("captureModal").classList.remove("hidden");

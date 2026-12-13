@@ -30,6 +30,8 @@ from backend.schema import (
     SongSpec,
 )
 from backend.services.lrclib import search_lrclib
+from backend.services.multimodal_audio_llm import transcribe_audio_with_multimodal_llm
+from backend.services.tab_importer import import_external_tab_to_song_spec
 from backend.state import (
     MEDIA_DIR,
     MELODY_STORE,
@@ -134,27 +136,111 @@ async def analyze_upload(
     stems_dir = song_dir / "stems"
 
     try:
-        spec, intro_notes, strum_steps = analyze_and_arrange_audio(
-            audio_path=saved_path,
-            title=song_title,
-            artist=artist.strip() or "Unknown Artist",
-            lyrics_text=lyrics,
-            beats_per_measure=beats_per_measure,
-            capo=capo,
-            difficulty=difficulty,
-            arrangement_style=arrangement_style,
-            prefer_demucs=prefer_demucs,
-            song_id=song_id,
-            stems_dir=stems_dir,
-            audio_url=f"/media/{song_id}/{saved_path.name}",
-            stem_url_prefix=f"/media/{song_id}/stems",
-        )
+        if arrangement_style == "llm_direct":
+            spec = transcribe_audio_with_multimodal_llm(
+                audio_path=saved_path,
+                song_id=song_id,
+                title=song_title,
+                artist=artist.strip() or "Unknown Artist",
+                lyrics_text=lyrics,
+                beats_per_measure=beats_per_measure,
+                capo=capo,
+                difficulty=difficulty,
+                audio_url=f"/media/{song_id}/{saved_path.name}",
+            )
+            intro_notes, strum_steps = [], ()
+        else:
+            spec, intro_notes, strum_steps = analyze_and_arrange_audio(
+                audio_path=saved_path,
+                title=song_title,
+                artist=artist.strip() or "Unknown Artist",
+                lyrics_text=lyrics,
+                beats_per_measure=beats_per_measure,
+                capo=capo,
+                difficulty=difficulty,
+                arrangement_style=arrangement_style,
+                prefer_demucs=prefer_demucs,
+                song_id=song_id,
+                stems_dir=stems_dir,
+                audio_url=f"/media/{song_id}/{saved_path.name}",
+                stem_url_prefix=f"/media/{song_id}/stems",
+            )
+    except RuntimeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"音频分析失败: {exc}") from exc
 
     SONG_STORE[song_id] = spec
     MELODY_STORE[song_id] = intro_notes
     STRUM_STORE[song_id] = strum_steps
+    persist_spec(spec)
+    return spec
+
+
+@router.post("/api/import-tab", response_model=SongSpec)
+async def import_tab_endpoint(
+    tab_text: str = Form(""),
+    tab_file: Optional[UploadFile] = File(None),
+    audio: Optional[UploadFile] = File(None),
+    title: Optional[str] = Form(None),
+    artist: str = Form("Unknown Artist"),
+    bpm: float = Form(90.0),
+    play_key: str = Form("C"),
+    capo: Optional[int] = Form(None),
+    beats_per_measure: int = Form(4),
+    lyrics: str = Form(""),
+) -> SongSpec:
+    """Import an external TAB (ASCII 6-line TAB, LLM JSON, or MusicXML) from Codex/GPT-6.3 Astra/etc.,
+    optionally paired with original audio for synchronized playback."""
+    content = tab_text.strip()
+    fname_stem = ""
+    if tab_file is not None and tab_file.filename:
+        raw_bytes = await tab_file.read()
+        content = raw_bytes.decode("utf-8", errors="ignore").strip()
+        fname_stem = Path(tab_file.filename).stem
+    if not content:
+        raise HTTPException(status_code=400, detail="请粘贴六线谱/JSON/MusicXML，或上传谱面文件")
+
+    song_id = uuid.uuid4().hex[:10]
+    song_dir = MEDIA_DIR / song_id
+    song_dir.mkdir(parents=True, exist_ok=True)
+
+    audio_url: Optional[str] = None
+    audio_dur = 0.0
+    if audio is not None and audio.filename:
+        ext = Path(audio.filename).suffix.lower() or ".wav"
+        if ext in {".wav", ".mp3", ".m4a", ".flac", ".ogg", ".aac", ".aiff"}:
+            ab = await audio.read()
+            if ab:
+                saved_audio = song_dir / f"original{ext}"
+                saved_audio.write_bytes(ab)
+                audio_url = f"/media/{song_id}/{saved_audio.name}"
+                try:
+                    from backend.audio.loader import load_audio
+
+                    audio_dur = load_audio(saved_audio).duration
+                except Exception:
+                    audio_dur = 0.0
+
+    song_title = (title or "").strip() or fname_stem or "导入吉他谱"
+    try:
+        spec = import_external_tab_to_song_spec(
+            content,
+            song_id=song_id,
+            title=song_title,
+            artist=artist.strip() or "Unknown Artist",
+            duration=audio_dur,
+            bpm=bpm,
+            play_key=play_key.strip() or "C",
+            capo=capo,
+            beats_per_measure=beats_per_measure if beats_per_measure in {3, 4, 6} else 4,
+            lyrics_text=lyrics,
+            audio_url=audio_url,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"谱面解析失败: {exc}") from exc
+
+    SONG_STORE[song_id] = spec
     persist_spec(spec)
     return spec
 

@@ -47,9 +47,10 @@ Most AI music transcribers stop at raw MIDI notes — leaving guitarists with un
 3. **Audio-Verified Repeating-Motif Consensus**
    - Automatically discovers 4-bar / 8-bar repeating cycles across the whole song and computes per-bar CQT audio similarity on `guitar.wav`.
    - Repeats that are audibly the same riff are unified via multi-occurrence consensus voting — eliminating single-bar vocal bleed while guaranteeing human-consistent TABs.
-4. **Local-First & Bring-Your-Own-Model (BYOM) AI Copilot**
+4. **Local-First & Bring-Your-Own-Model (BYOM) Audio-Native Engine + AI Copilot**
    - Runs locally on Apple Silicon with zero monthly subscription fees (`mlx-audio-separator` + `mlx-lm` offline critic).
-   - Connect your own **Google Gemini / OpenAI / DeepSeek** API key (or Google OAuth) directly in the studio for whole-song holistic review and surgical natural-language TAB editing with multi-step undo.
+   - Connect your own **OpenAI (`gpt-6.3-astra` / `gpt-4o-audio-preview`)** or **Google Gemini (`gemini-2.5-pro` / `flash`)** API key directly in the studio for **Pure Audio-Native LLM Direct Transcription** (zero heuristic rule overrides: faithfully restores original guitar parts, or arranges emotionally driven fingerpicking/strumming from chords for non-guitar songs) + whole-song review & natural-language editing with undo.
+   - **External TAB Importer (`/api/import-tab`)**: Paste or drop standard 6-line ASCII TAB, LLM JSON, or MusicXML directly from Codex / ChatGPT / Gemini (optionally paired with original audio) into the live glowing fretboard studio.
 5. **All-in-One Practice & Learning Workbench**
    - Editorial SVG TAB + chord diagrams + beat-aligned lyrics/Jianpu + live animated rosewood fretboard + Karplus-Strong acoustic guitar synthesizer (stem mixing, tempo scaling `0.5×–1.25×`, A–B section looping, count-in).
    - Switchable **Dark Rosewood Studio** / **Warm Ivory Paper** themes, built-in Guitar Theory Academy, and **PDF / MIDI / MusicXML / JSON** export.

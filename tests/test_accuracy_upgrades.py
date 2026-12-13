@@ -1027,6 +1027,100 @@ def test_style_boundary_enforcement_strum_vs_fingerstyle():
         assert beats == [0.0, 1.0, 1.75, 2.0, 2.25, 2.5, 3.0, 3.5, 3.75]
 
 
+def test_multimodal_llm_hydration_and_external_tab_importer():
+    from fastapi.testclient import TestClient
+
+    from backend.main import app
+    from backend.services.multimodal_audio_llm import hydrate_llm_json_to_song_spec
+    from backend.services.tab_importer import import_external_tab_to_song_spec
+
+    # 1. Pure Audio-Native LLM JSON hydration (zero rule-based distortion!)
+    llm_payload = {
+        "meta": {
+            "bpm": 81.0,
+            "beats_per_measure": 4,
+            "original_key": "Ab",
+            "play_key": "Ab",
+            "capo": 0,
+            "has_original_guitar": True,
+            "guitar_play_style": "fingerstyle",
+            "summary_zh": "原曲双吉他缩编还原，保留高把位 12 品泛音与第2/4拍拍弦。",
+        },
+        "measures": [
+            {
+                "index": 0,
+                "start_sec": 0.0,
+                "end_sec": 2.96,
+                "section": "verse",
+                "pattern_name": "原曲拍弦分解",
+                "chords": [{"beat": 0.0, "symbol": "Abmaj7"}],
+                "events": [
+                    {"beat": 0.0, "dur": 1.0, "type": "pluck", "notes": [[6, 4], [1, 12]], "tech": "harmonic", "accent": 0.9},
+                    {"beat": 1.0, "dur": 0.5, "type": "pluck", "notes": [[4, 5], [3, 5], [2, 4]], "tech": "slap", "accent": 0.78},
+                    {"beat": 2.0, "dur": 1.5, "type": "pluck", "notes": [[1, 8]], "tech": "let_ring", "accent": 0.85},
+                ],
+            }
+        ],
+    }
+    spec = hydrate_llm_json_to_song_spec(
+        llm_payload,
+        song_id="test_llm_direct",
+        title="Self Control (GPT-6.3 Astra)",
+        artist="Frank Ocean",
+        duration=2.96,
+        model_label="gpt-6.3-astra",
+    )
+    assert spec.meta.arrangement_style == "llm_direct"
+    assert spec.meta.separation_engine == "llm_direct:gpt-6.3-astra"
+    assert "Abmaj7" in spec.chord_diagrams
+    # High 12th-fret harmonic and slap preserved identically with zero heuristic rewriting!
+    evs = spec.measures[0].events
+    assert len(evs) == 3
+    assert evs[0].technique == "harmonic"
+    assert any(n.string == 1 and n.fret == 12 for n in evs[0].notes)
+    assert evs[1].technique == "slap"
+
+    # 2. Standard 6-line ASCII Guitar TAB importer (e.g. direct output from Codex + GPT-6.3 Astra)
+    ascii_tab = """
+BPM: 81 | Key: Ab | Capo: 0
+[Verse]
+   Abmaj7              Fm7
+e|-----4-------12----|-----1-------4h6---|
+B|-----4---x---------|-----1---x---------|
+G|-----5---x---------|-----1---x---------|
+D|-----5---x---------|-----1---x---------|
+A|-------------------|-----3-------------|
+E|-4-----------------|-1-----------------|
+"""
+    imp_spec = import_external_tab_to_song_spec(
+        ascii_tab,
+        song_id="test_ascii_imp",
+        title="Codex Import Test",
+    )
+    assert len(imp_spec.measures) == 2
+    assert imp_spec.meta.bpm == 81.0
+    assert imp_spec.measures[0].play_chords[0].symbol == "Abmaj7"
+    assert imp_spec.measures[1].play_chords[0].symbol == "Fm7"
+    assert any(n.string == 1 and n.fret == 12 for e in imp_spec.measures[0].events for n in e.notes)
+    assert any(e.technique == "slap" for e in imp_spec.measures[0].events)
+    assert any(e.technique == "hammer" for e in imp_spec.measures[1].events)
+
+    # 3. POST /api/import-tab endpoint integration test
+    client = TestClient(app)
+    resp = client.post(
+        "/api/import-tab",
+        data={"tab_text": ascii_tab, "title": "API ASCII Import", "artist": "Test"},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["meta"]["title"] == "API ASCII Import"
+    assert len(body["measures"]) == 2
+    import shutil
+    from backend.state import MEDIA_DIR
+    shutil.rmtree(MEDIA_DIR / body["meta"]["song_id"], ignore_errors=True)
+
+
+
 
 
 

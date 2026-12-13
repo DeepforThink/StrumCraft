@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 
 DifficultyLevel = Literal["beginner", "standard", "advanced"]
-ArrangementStyle = Literal["auto", "faithful", "simple_strum", "pop_arrange", "transcribe"]
+ArrangementStyle = Literal["auto", "faithful", "simple_strum", "pop_arrange", "transcribe", "llm_direct"]
 EventType = Literal["pluck", "strum_down", "strum_up", "mute", "arpeggio", "rest"]
 SectionType = Literal[
     "intro", "verse", "pre_chorus", "chorus", "interlude", "bridge", "outro"

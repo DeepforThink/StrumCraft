@@ -301,7 +301,11 @@
             </button>
             <button id="btnHeroUpload" class="hero-pill-btn">
               <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>
-              <span>高级上传（带歌词）</span>
+              <span>高级上传 / 大模型直听</span>
+            </button>
+            <button id="btnHeroImportTab" class="hero-pill-btn" title="导入由 Codex / GPT-6.3 Astra / Gemini 生成的六线谱（ASCII TAB / JSON / MusicXML）并同步播放">
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>
+              <span>导入大模型谱面</span>
             </button>
             <button id="btnHeroKnowledge" class="hero-pill-btn academy">
               <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
@@ -593,9 +597,10 @@
             </select>
           </div>
           <div class="form-field">
-            <label>识别精度</label>
+            <label>识别引擎</label>
             <select id="inputEngine">
-              <option value="true" selected>高清精扒（推荐，还原指法与分轨）</option>
+              <option value="true" selected>本地高清精扒（Apple Silicon 离线栈）</option>
+              <option value="llm_direct">✨ 大模型原生直听（GPT-6.3 Astra / Gemini，零规则干涉）</option>
               <option value="false">极速模式（约 2 秒，仅基础和弦）</option>
             </select>
           </div>
@@ -785,7 +790,7 @@
       <div class="modal-header">
         <div class="ai-acct-head-wrap">
           <h3 id="aiAcctModalTitle">连接你的 AI 编曲大模型</h3>
-          <p class="ai-acct-sub">连接后将同时驱动「编曲后自动审修」与「AI 改谱助手」，凭据仅保存在本机</p>
+          <p class="ai-acct-sub">连接后将驱动「大模型原生直听扒谱」「全曲审修」与「AI 改谱助手」，凭据仅保存在本机</p>
         </div>
         <button id="btnCloseAiAccount" class="icon-close" type="button" aria-label="关闭">✕</button>
       </div>
@@ -867,8 +872,9 @@
         <!-- Pane 2: OpenAI / DeepSeek / Custom API -->
         <div id="aiPaneCompat" class="ai-acct-pane hidden">
           <div class="ai-compat-presets">
+            <button type="button" class="ai-compat-preset" data-url="https://api.openai.com/v1" data-model="gpt-6.3-astra" data-label="GPT-6.3 Astra">OpenAI GPT-6.3 Astra</button>
+            <button type="button" class="ai-compat-preset" data-url="https://api.openai.com/v1" data-model="gpt-4o-audio-preview" data-label="GPT-4o Audio">GPT-4o Audio</button>
             <button type="button" class="ai-compat-preset" data-url="https://api.deepseek.com/v1" data-model="deepseek-chat" data-label="DeepSeek">DeepSeek</button>
-            <button type="button" class="ai-compat-preset" data-url="https://api.openai.com/v1" data-model="gpt-4o" data-label="OpenAI">OpenAI GPT-4o</button>
             <button type="button" class="ai-compat-preset" data-url="https://openrouter.ai/api/v1" data-model="google/gemini-2.5-pro" data-label="OpenRouter">OpenRouter</button>
             <button type="button" class="ai-compat-preset" data-url="http://127.0.0.1:11434/v1" data-model="qwen2.5:7b" data-label="Ollama">本地 Ollama</button>
           </div>
@@ -908,6 +914,61 @@
     </div>
   </div>
 
-  <script type="module" src="/static/js/app.js?v=atelier27"></script>
+  <!-- External TAB Importer Modal (Codex / GPT-6.3 Astra / ASCII TAB / JSON / MusicXML) -->
+  <div id="importTabModal" class="modal hidden no-print" role="dialog" aria-modal="true">
+    <div class="modal-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>导入大模型 / 外部六线谱（零规则改写，直接进工作台跟弹）</h3>
+        <button id="btnCloseImportTab" class="icon-close" type="button">✕</button>
+      </div>
+      <form id="importTabForm" class="modal-body">
+        <div class="form-row-2">
+          <div class="form-field">
+            <label>曲名</label>
+            <input id="impTitle" type="text" placeholder="例如：Self Control (GPT-6.3 Astra)" />
+          </div>
+          <div class="form-field">
+            <label>歌手</label>
+            <input id="impArtist" type="text" placeholder="例如：Frank Ocean" />
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="form-field">
+            <label>速度 BPM</label>
+            <input id="impBpm" type="number" min="40" max="220" step="0.5" value="81" />
+          </div>
+          <div class="form-field">
+            <label>调式</label>
+            <input id="impKey" type="text" value="Ab" placeholder="如 Ab / G / C" />
+          </div>
+          <div class="form-field">
+            <label>变调夹 Capo</label>
+            <input id="impCapo" type="number" min="0" max="12" value="0" />
+          </div>
+        </div>
+        <div class="form-field">
+          <label>粘贴六线谱内容（支持标准 6 行 ASCII TAB、大模型 JSON 或 MusicXML）</label>
+          <textarea id="impTabText" rows="7" placeholder="直接粘贴 Codex / GPT-6.3 Astra 输出的 ASCII 六线谱（e|--- B|--- ...）或 JSON，也可以在下方选择谱面文件..."></textarea>
+        </div>
+        <div class="form-row-2">
+          <div class="form-field">
+            <label>或上传谱面文件（.txt / .json / .musicxml）</label>
+            <input id="impTabFile" type="file" accept=".txt,.json,.musicxml,.xml,.tab" />
+          </div>
+          <div class="form-field">
+            <label>可选：挂载原曲音频（用于原曲同步合奏）</label>
+            <input id="impAudioFile" type="file" accept=".mp3,.wav,.m4a,.flac,.ogg,.aac,.aiff,audio/*" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btnCancelImportTab" class="btn btn-ghost">取消</button>
+          <button type="submit" class="btn btn-primary">🎸 导入并进入跟弹工作台</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="/static/js/app.js?v=atelier31"></script>
 </body>
 </html>
