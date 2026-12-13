@@ -31,7 +31,7 @@ export class AcousticGuitarSynth {
   }
 
   setTone(tone) {
-    const valid = ["acoustic_steel", "clean_electric", "nylon_finger"];
+    const valid = ["acoustic_steel", "clean_electric", "nylon_finger", "ambient_electric"];
     const next = valid.includes(tone) ? tone : "acoustic_steel";
     if (this.tone === next) return;
     this.tone = next;
@@ -45,7 +45,18 @@ export class AcousticGuitarSynth {
     if (!this._eqNodes || !this.ctx) return;
     const t = this.ctx.currentTime;
     const { airRes, woodRes, mudCut, presence, lp, wetGain, dryGain } = this._eqNodes;
-    if (this.tone === "clean_electric") {
+    if (this.tone === "ambient_electric") {
+      // Dreamy lush stereo reverb + warm neck-pickup sustain for atmospheric outros/bridges
+      airRes.gain.setTargetAtTime(1.2, t, 0.05);
+      woodRes.frequency.setTargetAtTime(320, t, 0.05);
+      woodRes.gain.setTargetAtTime(3.2, t, 0.05);
+      mudCut.gain.setTargetAtTime(-1.2, t, 0.05);
+      presence.frequency.setTargetAtTime(2400, t, 0.05);
+      presence.gain.setTargetAtTime(1.4, t, 0.05);
+      lp.frequency.setTargetAtTime(4200, t, 0.05);
+      dryGain.gain.setTargetAtTime(0.66, t, 0.05);
+      wetGain.gain.setTargetAtTime(0.58, t, 0.05);
+    } else if (this.tone === "clean_electric") {
       // Warm Fender/Jazz neck-pickup Neo-Soul clean electric tone (Self Control!)
       airRes.gain.setTargetAtTime(1.5, t, 0.03);
       woodRes.frequency.setTargetAtTime(310, t, 0.03);
@@ -681,6 +692,7 @@ export class SyncedSongPlayer {
           durationSec: durSec,
           event: ev,
           measureIndex: m.index,
+          tone: m.guitar_tone || this.spec.meta.guitar_tone || null,
         });
       }
     }
@@ -887,6 +899,9 @@ export class SyncedSongPlayer {
     ) {
       const item = this._scheduledEvents[this._nextEventIdx++];
       if (this.volGuitar > 0.01) {
+        if (!this.userToneOverride && item.tone && item.tone !== this.synth.tone) {
+          this.synth.setTone(item.tone);
+        }
         const deltaAudio = Math.max(0, (item.time - nowSec) / this.playbackRate);
         const durAudio = (item.durationSec || 0) / this.playbackRate;
         this.synth.playTabEvent(item.event, capo, ctxNow + deltaAudio, this.volGuitar, durAudio);

@@ -70,6 +70,7 @@ SYSTEM_PROMPT_AUDIO_DIRECT = """你是世界顶级的原声吉他扒谱大师与
 唯一创作原则（无需套用僵化模板）：
 1. 如果原曲本身有吉他演奏：请尽可能忠实还原原曲吉他的真实弹法（包括原调/变调夹、真实和弦指型、分解/扫弦/拍弦/切音/击勾弦/滑音/泛音、高把位旋律线、自然延音，以及全曲重复段落的一致性）。
 2. 如果原曲没有吉他（如钢琴、合成器、管弦或纯乐队编曲）：请先听准全曲真实和声进行与曲式结构，再根据歌曲的情感起伏与段落张力，自主决定哪里用轻柔分解和弦、哪里用饱满扫弦、哪里加切音/拍弦或留白，编出一份吉他手上手既顺手又富有音乐性的弹唱谱。
+3. 你同时全权决定整曲默认与每一小节/段落最贴合原曲氛围的吉他音色 (`guitar_tone`)：可选 "acoustic_steel"（清脆钢弦木吉他）、"nylon_finger"（温暖尼龙古典指弹）、"clean_electric"（R&B/Neo-Soul 颈拾音器清音电吉他）、"ambient_electric"（梦幻空间混响电吉他/尾奏氛围层）。如果歌曲在不同段落切换了吉他或氛围，直接在对应小节填写新的 `guitar_tone`。
 
 严格输出单个 JSON 对象（不要输出 Markdown 解释文字）：
 {
@@ -81,7 +82,8 @@ SYSTEM_PROMPT_AUDIO_DIRECT = """你是世界顶级的原声吉他扒谱大师与
     "capo": 0,
     "has_original_guitar": true,
     "guitar_play_style": "fingerstyle",
-    "summary_zh": "一句话概括本曲吉他演奏特点或编配思路"
+    "guitar_tone": "clean_electric",
+    "summary_zh": "一句话概括本曲吉他演奏特点、音色选择或编配思路"
   },
   "measures": [
     {
@@ -90,6 +92,7 @@ SYSTEM_PROMPT_AUDIO_DIRECT = """你是世界顶级的原声吉他扒谱大师与
       "end_sec": 2.96,
       "section": "verse",
       "pattern_name": "拍弦分解",
+      "guitar_tone": "clean_electric",
       "chords": [{"beat": 0.0, "symbol": "Abmaj7"}],
       "events": [
         {"beat": 0.0, "dur": 1.0, "type": "pluck", "notes": [[6, 4], [3, 5]], "tech": "let_ring", "accent": 0.88},
@@ -283,6 +286,9 @@ def hydrate_llm_json_to_song_spec(
     play_style = str(raw_meta.get("guitar_play_style") or "hybrid").strip().lower()
     if play_style not in {"fingerstyle", "strum", "arpeggio", "hybrid"}:
         play_style = "hybrid"
+    valid_tones = {"acoustic_steel", "clean_electric", "nylon_finger", "ambient_electric"}
+    song_tone_raw = str(raw_meta.get("guitar_tone") or "").strip().lower()
+    song_tone = song_tone_raw if song_tone_raw in valid_tones else None
 
     chord_diagrams: Dict[str, Any] = {}
     measures: List[MeasureSpec] = []
@@ -369,6 +375,8 @@ def hydrate_llm_json_to_song_spec(
         pname = str(rm.get("pattern_name") or "").strip() or (
             "大模型直听还原" if has_orig_guitar else "大模型情感编配"
         )
+        m_tone_raw = str(rm.get("guitar_tone") or "").strip().lower()
+        m_tone = m_tone_raw if m_tone_raw in valid_tones else None
         measures.append(
             MeasureSpec(
                 index=len(measures),
@@ -380,6 +388,7 @@ def hydrate_llm_json_to_song_spec(
                 play_chords=play_chords,
                 pattern_id="llm_direct",
                 pattern_name=pname,
+                guitar_tone=m_tone,
                 events=events,
             )
         )
@@ -436,6 +445,7 @@ def hydrate_llm_json_to_song_spec(
         arrangement_style="llm_direct",
         guitar_presence=1.0 if has_orig_guitar else 0.15,
         guitar_play_style=play_style,
+        guitar_tone=song_tone,
         separation_engine=f"llm_direct:{model_label}",
         audio_url=audio_url,
     )

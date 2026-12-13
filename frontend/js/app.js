@@ -276,7 +276,9 @@ function renderAll(resetAudio = true) {
       spec.meta.arrangement_style === "transcribe" &&
       !isMostlyStrum &&
       ["rnb_soul", "bossa_jazz", "indie_alt"].includes(spec.music_profile?.genre_id || "");
-    const autoTone = isCleanRnb ? "clean_electric" : "acoustic_steel";
+    const autoTone =
+      spec.meta.guitar_tone || (isCleanRnb ? "clean_electric" : "acoustic_steel");
+    player.userToneOverride = false;
     synth.setTone(autoTone);
     if (toneSel) toneSel.value = autoTone;
     applyListenMode(state.listenMode, false);
@@ -1423,6 +1425,7 @@ function wireEvents() {
 
   // Guitar tone switcher (steel acoustic / warm clean electric / nylon fingerstyle)
   $("guitarToneSelect")?.addEventListener("change", (e) => {
+    player.userToneOverride = true;
     synth.setTone(e.target.value);
   });
 

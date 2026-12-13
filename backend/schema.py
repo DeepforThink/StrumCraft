@@ -90,6 +90,7 @@ class MeasureSpec(BaseModel):
     play_chords: List[ChordSpan] = Field(default_factory=list)
     pattern_id: str = "arp_44_folk_1"
     pattern_name: str = "分解 53231323"
+    guitar_tone: Optional[str] = None
     energy: float = Field(0.5, ge=0.0, le=1.0)
     groove_density: float = Field(0.5, ge=0.0, le=1.0)
     events: List[TabEvent] = Field(default_factory=list)
@@ -124,6 +125,7 @@ class SongMeta(BaseModel):
     arrangement_mode: Literal["arrange", "hybrid", "faithful", "transcribe"] = "arrange"
     guitar_presence: float = Field(0.0, ge=0.0, le=1.0)
     guitar_play_style: str = "mixed"
+    guitar_tone: Optional[str] = None
     extracted_strum_hint: Optional[str] = None
     separation_engine: str = "hpss_fast"
     audio_url: Optional[str] = None
