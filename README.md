@@ -50,7 +50,7 @@ Most AI music transcribers stop at raw MIDI notes — leaving guitarists with un
 4. **Local-First & Bring-Your-Own-Model (BYOM) Audio-Native Engine + AI Copilot**
    - Runs locally on Apple Silicon with zero monthly subscription fees (`mlx-audio-separator` + `mlx-lm` offline critic).
    - Connect your own **OpenAI (`gpt-6.3-astra` / `gpt-4o-audio-preview`)** or **Google Gemini (`gemini-2.5-pro` / `flash`)** API key directly in the studio for **Pure Audio-Native LLM Direct Transcription** (zero heuristic rule overrides: faithfully restores original guitar parts, or arranges emotionally driven fingerpicking/strumming from chords for non-guitar songs) + whole-song review & natural-language editing with undo.
-   - **External TAB Importer (`/api/import-tab`)**: Paste or drop standard 6-line ASCII TAB, LLM JSON, or MusicXML directly from Codex / ChatGPT / Gemini (optionally paired with original audio) into the live glowing fretboard studio.
+   - **External TAB Importer (`/api/import-tab`)**: Paste or drop **PDF guitar sheets** (text PDF offline + graphical/vector PDF via Gemini/GPT-6.3 Astra vision), standard 6-line ASCII TAB, LLM JSON, or MusicXML directly into the live glowing fretboard studio, and export standalone vector `.pdf` / `.mid` / `.musicxml`.
 5. **All-in-One Practice & Learning Workbench**
    - Editorial SVG TAB + chord diagrams + beat-aligned lyrics/Jianpu + live animated rosewood fretboard + Karplus-Strong acoustic guitar synthesizer (stem mixing, tempo scaling `0.5×–1.25×`, A–B section looping, count-in).
    - Switchable **Dark Rosewood Studio** / **Warm Ivory Paper** themes, built-in Guitar Theory Academy, and **PDF / MIDI / MusicXML / JSON** export.

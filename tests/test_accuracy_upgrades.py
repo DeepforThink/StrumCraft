@@ -1120,6 +1120,74 @@ E|-4-----------------|-1-----------------|
     shutil.rmtree(MEDIA_DIR / body["meta"]["song_id"], ignore_errors=True)
 
 
+def test_pdf_export_and_pdf_tab_import():
+    import shutil
+    from fastapi.testclient import TestClient
+
+    from backend.exporters.pdf import export_pdf
+    from backend.main import app
+    from backend.services.tab_importer import import_external_tab_to_song_spec
+    from backend.state import MEDIA_DIR
+
+    # 1. Test zero-dependency vector PDF exporter directly
+    ascii_tab = (
+        "BPM: 81 | Key: Ab | Capo: 0\n"
+        "[Verse]\n"
+        "   Abmaj7              Fm7\n"
+        "e|-----4-------12----|-----1-------4h6---|\n"
+        "B|-----4---x---------|-----1---x---------|\n"
+        "G|-----5---x---------|-----1---x---------|\n"
+        "D|-----5---x---------|-----1---x---------|\n"
+        "A|-------------------|-----3-------------|\n"
+        "E|-4-----------------|-1-----------------|\n"
+    )
+    spec = import_external_tab_to_song_spec(ascii_tab, song_id="test_pdf_exp", title="PDF Export Check")
+    pdf_bytes = export_pdf(spec)
+    assert pdf_bytes.startswith(b"%PDF-1.4")
+    assert b"%%EOF" in pdf_bytes
+    assert b"Abmaj7" in pdf_bytes
+    assert b"Fm7" in pdf_bytes
+
+    # 2. Build a minimal valid text-based PDF containing ASCII guitar TAB and test POST /api/import-tab (.pdf)
+    lines = ascii_tab.strip().splitlines()
+    text_ops = "\n".join(
+        f"BT /F1 10 Tf 40 {760 - i * 14} Td ({ln.replace('(', '').replace(')', '')}) Tj ET"
+        for i, ln in enumerate(lines)
+    ).encode("latin-1")
+    mini_pdf = (
+        b"%PDF-1.4\n"
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
+        b"/Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n"
+        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>\nendobj\n"
+        b"5 0 obj\n<< /Length " + str(len(text_ops)).encode() + b" >>\nstream\n"
+        + text_ops + b"\nendstream\nendobj\n"
+        b"trailer\n<< /Root 1 0 R >>\n%%EOF\n"
+    )
+
+    client = TestClient(app)
+    imp_resp = client.post(
+        "/api/import-tab",
+        data={"title": "PDF Import Test", "artist": "UnitTest"},
+        files={"tab_file": ("self_control_tab.pdf", mini_pdf, "application/pdf")},
+    )
+    assert imp_resp.status_code == 200
+    imp_body = imp_resp.json()
+    sid = imp_body["meta"]["song_id"]
+    assert imp_body["meta"]["separation_engine"] == "imported_pdf_text"
+    assert len(imp_body["measures"]) == 2
+
+    # 3. Verify GET /api/songs/{song_id}/export/pdf downloads a valid vector PDF
+    exp_resp = client.get(f"/api/songs/{sid}/export/pdf")
+    assert exp_resp.status_code == 200
+    assert exp_resp.headers["content-type"].startswith("application/pdf")
+    assert exp_resp.content.startswith(b"%PDF-1.4")
+
+    shutil.rmtree(MEDIA_DIR / sid, ignore_errors=True)
+
+
+
 
 
 

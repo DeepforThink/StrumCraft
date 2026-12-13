@@ -21,6 +21,7 @@ from backend.arranger.voicings import get_voicing_options
 from backend.audio.polyphonic_guitar import PolyGuitarNote
 from backend.exporters.midi import export_midi
 from backend.exporters.musicxml import export_musicxml
+from backend.exporters.pdf import export_pdf
 from backend.pipeline import analyze_and_arrange_audio
 from backend.schema import (
     ArrangementStyle,
@@ -31,6 +32,7 @@ from backend.schema import (
 )
 from backend.services.lrclib import search_lrclib
 from backend.services.multimodal_audio_llm import transcribe_audio_with_multimodal_llm
+from backend.services.pdf_tab_importer import import_pdf_tab_to_song_spec
 from backend.services.tab_importer import import_external_tab_to_song_spec
 from backend.state import (
     MEDIA_DIR,
@@ -190,16 +192,20 @@ async def import_tab_endpoint(
     beats_per_measure: int = Form(4),
     lyrics: str = Form(""),
 ) -> SongSpec:
-    """Import an external TAB (ASCII 6-line TAB, LLM JSON, or MusicXML) from Codex/GPT-6.3 Astra/etc.,
+    """Import an external TAB (PDF, ASCII 6-line TAB, LLM JSON, or MusicXML) from Codex/GPT-6.3 Astra/etc.,
     optionally paired with original audio for synchronized playback."""
     content = tab_text.strip()
+    pdf_bytes: Optional[bytes] = None
     fname_stem = ""
     if tab_file is not None and tab_file.filename:
         raw_bytes = await tab_file.read()
-        content = raw_bytes.decode("utf-8", errors="ignore").strip()
         fname_stem = Path(tab_file.filename).stem
-    if not content:
-        raise HTTPException(status_code=400, detail="请粘贴六线谱/JSON/MusicXML，或上传谱面文件")
+        if Path(tab_file.filename).suffix.lower() == ".pdf" or raw_bytes[:5] == b"%PDF-":
+            pdf_bytes = raw_bytes
+        else:
+            content = raw_bytes.decode("utf-8", errors="ignore").strip()
+    if not content and not pdf_bytes:
+        raise HTTPException(status_code=400, detail="请粘贴六线谱/JSON/MusicXML，或上传 PDF/谱面文件")
 
     song_id = uuid.uuid4().hex[:10]
     song_dir = MEDIA_DIR / song_id
@@ -224,19 +230,34 @@ async def import_tab_endpoint(
 
     song_title = (title or "").strip() or fname_stem or "导入吉他谱"
     try:
-        spec = import_external_tab_to_song_spec(
-            content,
-            song_id=song_id,
-            title=song_title,
-            artist=artist.strip() or "Unknown Artist",
-            duration=audio_dur,
-            bpm=bpm,
-            play_key=play_key.strip() or "C",
-            capo=capo,
-            beats_per_measure=beats_per_measure if beats_per_measure in {3, 4, 6} else 4,
-            lyrics_text=lyrics,
-            audio_url=audio_url,
-        )
+        if pdf_bytes is not None:
+            spec = import_pdf_tab_to_song_spec(
+                pdf_bytes,
+                song_id=song_id,
+                title=song_title,
+                artist=artist.strip() or "Unknown Artist",
+                duration=audio_dur,
+                bpm=bpm,
+                play_key=play_key.strip() or "C",
+                capo=capo,
+                beats_per_measure=beats_per_measure if beats_per_measure in {3, 4, 6} else 4,
+                lyrics_text=lyrics,
+                audio_url=audio_url,
+            )
+        else:
+            spec = import_external_tab_to_song_spec(
+                content,
+                song_id=song_id,
+                title=song_title,
+                artist=artist.strip() or "Unknown Artist",
+                duration=audio_dur,
+                bpm=bpm,
+                play_key=play_key.strip() or "C",
+                capo=capo,
+                beats_per_measure=beats_per_measure if beats_per_measure in {3, 4, 6} else 4,
+                lyrics_text=lyrics,
+                audio_url=audio_url,
+            )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"谱面解析失败: {exc}") from exc
 
@@ -377,5 +398,12 @@ def export_song(song_id: str, fmt: str) -> Response:
             content=midi_bytes,
             media_type="audio/midi",
             headers={"Content-Disposition": _content_disposition(spec.meta.title, song_id, "mid")},
+        )
+    if fmt_l == "pdf":
+        pdf_bytes = export_pdf(spec)
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": _content_disposition(spec.meta.title, song_id, "pdf")},
         )
     raise HTTPException(status_code=400, detail=f"不支持的导出格式: {fmt}")
